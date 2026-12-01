@@ -36,6 +36,7 @@ final class HostSettingsWindow {
 }
 
 struct HostSettingsView: View {
+    @StateObject private var loginItem = HostLoginItem.shared
     @ObservedObject var host: HostModel
     @ObservedObject var selection: HostSettingsSelection
     @State private var confirmation: DestructiveAction?
@@ -61,6 +62,8 @@ struct HostSettingsView: View {
             }.scrollIndicators(.visible).scrollBounceBehavior(.basedOnSize)
         }
         .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear { loginItem.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in loginItem.refresh() }
         .alert(confirmation == .forgetDevices ? "Forget all trusted devices?" : "Remove remote access?",
                isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
                presenting: confirmation) { action in
@@ -80,6 +83,21 @@ struct HostSettingsView: View {
     private var general: some View {
         Group {
             heading("Your Mac, ready for you", detail: "Manage permissions and the devices you trust.")
+            section("Startup") {
+                Toggle("Start at login", isOn: Binding(get: { loginItem.enabled }, set: { loginItem.setEnabled($0) }))
+                    .accessibilityIdentifier("start-at-login")
+                Text("Keep Reach ready in the menu bar after you log in to your Mac.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if loginItem.needsApproval {
+                    Text("macOS needs your approval before Reach can start at login.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("Open Login Items Settings", action: loginItem.openLoginSettings)
+                }
+                if let error = loginItem.errorMessage {
+                    Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled)
+                    Button("Open Login Items Settings", action: loginItem.openLoginSettings)
+                }
+            }
             section("Permissions") {
                 HostPermissionRow(title: "Screen Recording", detail: "View your desktop securely on iPhone or iPad.", allowed: host.screenAllowed, action: host.requestScreen)
                 Divider()
@@ -150,7 +168,7 @@ struct HostSettingsView: View {
         Group {
             heading("Pair once. Connect anywhere.", detail: "A few simple steps to reach your Mac.")
             section("1. Get your Mac ready") {
-                Text("Allow Screen Recording and Accessibility in General, then turn on Allow connections in the menu bar. Keep your Mac awake with Reach running.")
+                Text("Allow Screen Recording and Accessibility in General, then turn on Allow connections in the menu bar. Start at login is enabled by default; you can change it in General. Keep your Mac awake and logged in with Reach running.")
             }
             section("2. Pair your iPhone or iPad") {
                 Text("Open Reach on the same Wi-Fi and select this Mac. Compare the six-digit codes on both devices and approve only if they match. Guest Wi-Fi networks may block discovery.")

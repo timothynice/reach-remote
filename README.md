@@ -20,6 +20,7 @@ Reach runs locally without an account or server. For access across networks, dep
 - Keyboard modifier/shortcut row and caret-aware viewport positioning.
 - Multiple monitors with per-display zoom/position; monitor pill or three-finger tap opens the swipe browser.
 - Bonjour discovery, persistent device trust, explicit clipboard controls and automatic local/relay selection.
+- Start at login is on by default on first launch; change it in Mac Settings → General. A later opt-out in Reach or macOS is respected.
 - Authenticated end-to-end encrypted desktop/input transport. The custom protocol has **not** had an independent security audit.
 
 ## Install

@@ -40,6 +40,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         #endif
+        HostLoginItem.shared.enableOnFirstLaunch()
         guard !CGPreflightScreenCaptureAccess() || !AXIsProcessTrusted() || !UserDefaults.standard.bool(forKey: "hostWelcomed") else { return }
         UserDefaults.standard.set(true, forKey: "hostWelcomed")
         HostPanelWindow.shared.show()
