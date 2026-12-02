@@ -216,7 +216,7 @@ struct RemoteDesktopView: View {
         NavigationStack {
             List {
                 Section("Connection") {
-                    Text("Choose your saved Mac on any network. Reach selects a local connection or the secure relay automatically. Keep your Mac awake with Reach running.")
+                    Text("Choose your saved Mac on the same network. For access from another network, configure your own relay on the Mac first; hosting, bandwidth, and maintenance are your responsibility. Reach chooses a nearby connection or your configured relay automatically. Keep your Mac awake with Reach running.")
                 }
                 Label("Tap to click", systemImage: "hand.tap")
                 Label("Pinch or double-tap to zoom", systemImage: "arrow.up.left.and.arrow.down.right")

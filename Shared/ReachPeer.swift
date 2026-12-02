@@ -63,8 +63,8 @@ public struct DiscoveredHost: Identifiable {
     }
     #if REACH_TESTING
     /// Tests may pin an ephemeral localhost certificate without changing production trust evaluation.
-    init(role: Role, name: String, storageNamespace: String, relaySession: URLSession) {
-        self.role = role; self.name = name; self.store = ReachIdentityStore(namespace: storageNamespace); self.relaySession = relaySession
+    init(role: Role, name: String, storageNamespace: String, relaySession: URLSession, identityStore: ReachIdentityStore? = nil) {
+        self.role = role; self.name = name; self.store = identityStore ?? ReachIdentityStore(namespace: storageNamespace); self.relaySession = relaySession
     }
     #endif
 
@@ -79,16 +79,16 @@ public struct DiscoveredHost: Identifiable {
             let listener = try NWListener(using: parameters)
             self.listener = listener
             listener.service = NWListener.Service(name: name, type: "_reach._tcp", txtRecord: NWTXTRecord(["id": identityID]))
-            listener.stateUpdateHandler = { [weak self] value in
+            listener.stateUpdateHandler = { [weak self, weak listener] value in
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self, let listener, self.listener === listener else { return }
                     if case .ready = value { self.diagnose("listener_ready"); self.listeningPort = self.listener?.port?.rawValue; if !self.connected { self.state = "Ready for your devices" } }
                     if case .failed(let error) = value { self.state = "Discovery: \(error.localizedDescription)" }
                 }
             }
-            listener.newConnectionHandler = { [weak self] candidate in
+            listener.newConnectionHandler = { [weak self, weak listener] candidate in
                 Task { @MainActor in
-                    guard let self else { candidate.cancel(); return }
+                    guard let self, let listener, self.listener === listener else { candidate.cancel(); return }
                     guard self.connection == nil, self.webSocket == nil || self.cipher == nil else { candidate.cancel(); return }
                     if self.webSocket != nil { self.disconnect() }
                     self.attach(candidate)
@@ -296,7 +296,7 @@ public struct DiscoveredHost: Identifiable {
         guard requiresApproval else { diagnose("stale_pairing_dismissal_ignored"); return }
         diagnose("pairing_rejected"); disconnect()
     }
-    public func forgetTrustedDevices() { store.revokeAll(); disconnect() }
+    public func forgetTrustedDevices() throws { disconnect(); try store.revokeAll() }
     public func send(_ message: ReachMessage) {
         guard connected else { return }
         guard message.isValid(from: role.rawValue) else { diagnose("invalid_outgoing_message_ignored"); return }

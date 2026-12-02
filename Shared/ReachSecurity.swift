@@ -88,14 +88,21 @@ final class ReachCipher {
 
 final class ReachIdentityStore {
     private let service: String
-    init(namespace: String = "com.timothynice.reach.identity") { self.service = namespace }
-    func deleteAll() {
-        SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)
+    private let copyItem: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus
+    private let deleteItem: (CFDictionary) -> OSStatus
+    init(namespace: String = "com.timothynice.reach.identity",
+         copyItem: @escaping (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus = SecItemCopyMatching,
+         deleteItem: @escaping (CFDictionary) -> OSStatus = SecItemDelete) {
+        self.service = namespace; self.copyItem = copyItem; self.deleteItem = deleteItem
+    }
+    func deleteAll() throws {
+        let status = deleteItem([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw ReachSecurityError.keychain(status) }
     }
     func read(_ account: String) -> Data? {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account, kSecReturnData as String: true]
         var value: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &value) == errSecSuccess else { return nil }
+        guard copyItem(query as CFDictionary, &value) == errSecSuccess else { return nil }
         return value as? Data
     }
     func write(_ account: String, _ value: Data) throws {
@@ -114,16 +121,23 @@ final class ReachIdentityStore {
     private func account(_ key: Data) -> String { "trusted-" + SHA256.hash(data: key).map { String(format: "%02x", $0) }.joined() }
     func isTrusted(_ key: Data) -> Bool { read(account(key)) == key }
     func trust(_ key: Data) throws { try write(account(key), key) }
-    func revokeAll() {
+    func revokeAll() throws {
         // Revocation leaves the local identity intact and removes every paired key.
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitAll]
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let items = result as? [[String: Any]] else { return }
+        let status = copyItem(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return }
+        guard status == errSecSuccess else { throw ReachSecurityError.keychain(status) }
+        guard let items = result as? [[String: Any]] else { throw ReachSecurityError.keychain(errSecDecode) }
+        var failure: OSStatus?
         for item in items {
             if let account = item[kSecAttrAccount as String] as? String, account.hasPrefix("trusted-") {
-                SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account] as CFDictionary)
+                let deleted = deleteItem([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account] as CFDictionary)
+                if deleted != errSecSuccess && deleted != errSecItemNotFound && failure == nil { failure = deleted }
             }
         }
+        // Attempt every trusted key even if one deletion fails, but never report partial revocation as success.
+        if let failure { throw ReachSecurityError.keychain(failure) }
     }
 }
 
@@ -136,5 +150,5 @@ public extension ReachRelayConfiguration {
     func save() throws {
         try ReachIdentityStore(namespace: "com.timothynice.reach.relay").write("configuration", PropertyListEncoder().encode(self))
     }
-    static func clear() { ReachIdentityStore(namespace: "com.timothynice.reach.relay").deleteAll() }
+    static func clear() throws { try ReachIdentityStore(namespace: "com.timothynice.reach.relay").deleteAll() }
 }

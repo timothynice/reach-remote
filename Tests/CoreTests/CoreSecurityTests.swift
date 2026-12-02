@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Security
 
 @main struct CoreSecurityTests {
     static func main() throws {
@@ -10,6 +11,31 @@ import CryptoKit
         func rejected(_ name: String, _ action: () throws -> Void) {
             do { try action(); fatalError("Accepted: \(name)") } catch { checks += 1 }
         }
+        func keychainFailure(_ expected: OSStatus, _ action: () throws -> Void) {
+            do { try action(); fatalError("Keychain failure reported success") }
+            catch ReachSecurityError.keychain(let status) { check(status == expected, "Keychain status propagated") }
+            catch { fatalError("Unexpected revocation error: \(error)") }
+        }
+        let unavailable = ReachIdentityStore(copyItem: { _, _ in errSecInteractionNotAllowed }, deleteItem: { _ in fatalError("Do not delete after enumeration failure") })
+        keychainFailure(errSecInteractionNotAllowed) { try unavailable.revokeAll() }
+        let missing = ReachIdentityStore(copyItem: { _, _ in errSecItemNotFound }, deleteItem: { _ in errSecItemNotFound })
+        try missing.revokeAll(); try missing.deleteAll()
+        check(true, "Already absent trust and configuration can be removed idempotently")
+        let malformed = ReachIdentityStore(copyItem: { _, _ in errSecSuccess })
+        keychainFailure(errSecDecode) { try malformed.revokeAll() }
+        var attemptedAccounts = [String]()
+        let partial = ReachIdentityStore(copyItem: { _, output in
+            output?.pointee = [[kSecAttrAccount as String: "private-key"], [kSecAttrAccount as String: "trusted-first"], [kSecAttrAccount as String: "trusted-second"]] as CFArray
+            return errSecSuccess
+        }, deleteItem: { query in
+            let account = (query as NSDictionary)[kSecAttrAccount] as! String
+            attemptedAccounts.append(account)
+            return account == "trusted-first" ? errSecAuthFailed : errSecSuccess
+        })
+        keychainFailure(errSecAuthFailed) { try partial.revokeAll() }
+        check(attemptedAccounts == ["trusted-first", "trusted-second"], "Partial revocation attempts remaining keys and preserves local identity")
+        let undeletable = ReachIdentityStore(deleteItem: { _ in errSecInteractionNotAllowed })
+        keychainFailure(errSecInteractionNotAllowed) { try undeletable.deleteAll() }
         let host = try ReachCipher(role: "host", name: "Mac", identity: .init())
         let phone = try ReachCipher(role: "client", name: "Phone", identity: .init())
         rejected("hello before commitment") { try host.accept(phone.hello) }

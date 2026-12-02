@@ -42,6 +42,7 @@ struct HostSettingsView: View {
     @State private var confirmation: DestructiveAction?
     @State private var showDiagnostics = false
     @State private var remoteMessage = ""
+    @State private var accessError: String?
     private enum DestructiveAction { case forgetDevices, removeRelay }
 
     var body: some View {
@@ -50,6 +51,11 @@ struct HostSettingsView: View {
                 ForEach(HostSettingsPage.allCases) { page in Text(page.rawValue).tag(page) }
             }.pickerStyle(.segmented).labelsHidden().padding(20)
             Divider()
+            if let accessError {
+                Text(accessError).font(.callout).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 24).padding(.vertical, 12)
+                    .accessibilityIdentifier("saved-access-error")
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     switch selection.page {
@@ -69,8 +75,14 @@ struct HostSettingsView: View {
                presenting: confirmation) { action in
             Button("Cancel", role: .cancel) { confirmation = nil }
             Button(action == .forgetDevices ? "Forget devices" : "Remove remote access", role: .destructive) {
-                if action == .forgetDevices { host.peer.forgetTrustedDevices() }
-                else { host.removeRelay(); remoteMessage = "Remote access removed. Local pairing is still available." }
+                accessError = nil
+                do {
+                    if action == .forgetDevices { try host.forgetTrustedDevices() }
+                    else { try host.removeRelay(); remoteMessage = "Remote access removed. Local pairing is still available." }
+                } catch {
+                    remoteMessage = ""
+                    accessError = "Couldn’t remove all saved access. Allow connections is turned off. Unlock your Mac and try again before turning connections back on; some devices or remote settings may still be saved."
+                }
                 confirmation = nil
             }
         } message: { action in
@@ -126,8 +138,9 @@ struct HostSettingsView: View {
                 Label(ReachRelayConfiguration.load() == nil ? "Not configured" : "Remote access configured",
                       systemImage: ReachRelayConfiguration.load() == nil ? "globe" : "checkmark.shield")
                     .font(.subheadline.weight(.medium))
-                Text("Configure this once on your Mac. Paired devices receive the setup securely and choose local or remote access automatically.")
+                Text("Remote access requires a relay you operate and pay for, including hosting, bandwidth, and maintenance. Reach does not provide hosted relay access. Configure your relay here; paired devices receive the setup securely and choose local or remote access automatically.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Link("Self-hosting instructions", destination: URL(string: "https://github.com/timothynice/reach-remote/blob/main/Docs/SelfHosting.md")!)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Secure relay address").font(.caption.weight(.medium))
                     TextField("wss://relay.example.com", text: $host.relayURL).textFieldStyle(.roundedBorder)
@@ -166,18 +179,22 @@ struct HostSettingsView: View {
 
     private var help: some View {
         Group {
-            heading("Pair once. Connect anywhere.", detail: "A few simple steps to reach your Mac.")
+            heading("Pair once. Reach your Mac.", detail: "Connect nearby, with optional self-hosted remote access.")
             section("1. Get your Mac ready") {
                 Text("Allow Screen Recording and Accessibility in General, then turn on Allow connections in the menu bar. Start at login is enabled by default; you can change it in General. Keep your Mac awake and logged in with Reach running.")
             }
             section("2. Pair your iPhone or iPad") {
                 Text("Open Reach on the same Wi-Fi and select this Mac. Compare the six-digit codes on both devices and approve only if they match. Guest Wi-Fi networks may block discovery.")
             }
-            section("3. Select your Mac anywhere") {
-                Text("Your paired Mac stays in the app. Reach chooses a local connection first and uses your configured relay when you’re away.")
+            section("3. Optional: connect across networks") {
+                Text("Same-network use needs no server. For remote access, set up and operate your own relay, including its hosting and bandwidth costs. Reach does not include a hosted service. Your paired Mac stays in the app; Reach tries a nearby connection first and can use your configured relay when you’re away.")
                 Text("For first pairing from another network, copy a private pairing invitation from the Mac’s menu bar panel and paste it into Add a Mac on your device. Share invitations only with your own devices.")
             }
             Button("Set up remote access") { selection.page = .remote }
+            section("Support and privacy") {
+                Link("Reach support", destination: URL(string: "https://timothynice.github.io/reach-remote/#support")!)
+                Link("Privacy policy", destination: URL(string: "https://timothynice.github.io/reach-remote/privacy.html")!)
+            }
         }.font(.callout)
     }
 

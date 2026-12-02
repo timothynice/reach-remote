@@ -40,7 +40,7 @@ final class LocalCertificatePin: NSObject, URLSessionDelegate, @unchecked Sendab
         }
         defer { session.invalidateAndCancel() }
         let prefix = "com.timothynice.reach.tests.relay." + UUID().uuidString
-        defer { ["host", "client", "system", "wrong"].forEach { ReachIdentityStore(namespace: prefix + $0).deleteAll() } }
+        defer { ["host", "client", "system", "wrong"].forEach { try? ReachIdentityStore(namespace: prefix + $0).deleteAll() } }
         let host = ReachPeer(role: .host, name: "Relay Mac", storageNamespace: prefix + "host", relaySession: session)
         let phone = ReachPeer(role: .client, name: "Relay Phone", storageNamespace: prefix + "client", relaySession: session)
         defer { host.stopHosting(); phone.disconnect() }

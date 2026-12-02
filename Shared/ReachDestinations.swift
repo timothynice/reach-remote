@@ -33,7 +33,7 @@ public struct SavedMacStore {
         macs.insert(mac, at: 0)
         try store.write("macs", PropertyListEncoder().encode(Array(macs.prefix(32))))
     }
-    public func clear() { store.deleteAll() }
+    public func clear() throws { try store.deleteAll() }
 }
 
 /// One local attempt, then one relay attempt. Identity verification stops the local timer so

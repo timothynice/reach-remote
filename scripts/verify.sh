@@ -21,6 +21,7 @@ run_check() {
   fi
 }
 run_check core scripts/test-core.sh
+run_check diagnostics scripts/test-diagnostics.sh
 run_check codec scripts/test-codec.sh
 run_check viewport scripts/test-viewport.sh
 run_check focus scripts/test-focus.sh
