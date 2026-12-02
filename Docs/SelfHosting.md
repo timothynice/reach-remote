@@ -2,7 +2,7 @@
 
 Local connections need no server. To connect across networks, run the included relay on a server you control, behind HTTPS/WSS with a valid public certificate. Both Mac and phone make outbound connections; no router port forwarding is needed on either device's network.
 
-The relay is not a remote desktop login service. It pairs one host and one client in a registered random room, forwards encrypted records, and leaves device authentication/approval to Reach. No maintainer relay access is included.
+The relay is not a remote desktop login service. It pairs one host and one client in a registered random room, forwards encrypted records, and leaves device authentication/approval to Reach. No maintainer relay access is included. You operate the server and are responsible for hosting, bandwidth, security and maintenance costs.
 
 ## 1. Prepare the server
 

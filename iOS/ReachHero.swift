@@ -23,7 +23,7 @@ struct ReachHero: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
                 ReachConnectionGlyph().frame(width: 22, height: 22)
-                Text("Your desktop. Wherever you are.")
+                Text("Your desktop. Made for touch.")
                     .font(.footnote).foregroundStyle(ReachHomeStyle.muted)
             }
             .padding(.bottom, 14)

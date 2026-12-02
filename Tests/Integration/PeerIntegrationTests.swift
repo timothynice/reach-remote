@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 @main struct PeerIntegrationTests {
     enum Failure: Error { case timeout(String), assertion(String) }
@@ -17,8 +18,12 @@ import Foundation
     @MainActor static func main() async throws {
         let prefix = "com.timothynice.reach.tests." + UUID().uuidString
         let hostStore = prefix + ".host", phoneStore = prefix + ".phone", untrustedStore = prefix + ".stranger"
-        defer { [hostStore, phoneStore, untrustedStore].forEach { ReachIdentityStore(namespace: $0).deleteAll() } }
-        let host = ReachPeer(role: .host, name: "Integration Mac", storageNamespace: hostStore)
+        defer { [hostStore, phoneStore, untrustedStore].forEach { try? ReachIdentityStore(namespace: $0).deleteAll() } }
+        var failRevocation = false
+        let revocationStore = ReachIdentityStore(namespace: hostStore, deleteItem: { query in
+            failRevocation ? errSecInteractionNotAllowed : SecItemDelete(query)
+        })
+        let host = ReachPeer(role: .host, name: "Integration Mac", storageNamespace: hostStore, relaySession: .shared, identityStore: revocationStore)
         let phone = ReachPeer(role: .client, name: "Integration Phone", storageNamespace: phoneStore)
         var receivedAtHost = [ReachMessage](), receivedAtPhone = [ReachMessage]()
         host.onMessage = { receivedAtHost.append($0) }
@@ -106,7 +111,17 @@ import Foundation
         try check(!receivedAtHost.contains { if case .status("ambiguous") = $0 { return true }; return false }, "Ambiguous approval-plus-message envelope rejected")
         phone.connect(host: "127.0.0.1", port: host.listeningPort!)
         try await wait("reconnect after ambiguous payload") { host.connected && phone.connected }
-        host.forgetTrustedDevices()
+        failRevocation = true
+        do { try host.forgetTrustedDevices(); throw Failure.assertion("Failed revocation reported success") }
+        catch ReachSecurityError.keychain(let status) { try check(status == errSecInteractionNotAllowed, "Revocation failure reaches caller") }
+        try check(!host.connected, "Revocation failure still ends current host session")
+        try await wait("phone disconnected on failed revocation") { !phone.connected }
+        let phoneIdentity = try ReachIdentityStore(namespace: phoneStore).identity().publicKey.rawRepresentation
+        try check(revocationStore.isTrusted(phoneIdentity), "Failure does not falsely imply persisted trust was removed")
+        failRevocation = false
+        phone.connect(host: "127.0.0.1", port: host.listeningPort!)
+        try await wait("reconnect with still-persisted trust") { host.connected && phone.connected }
+        try host.forgetTrustedDevices()
         try await wait("phone disconnected") { !phone.connected }
         phone.connect(host: "127.0.0.1", port: host.listeningPort!)
         try await wait("revocation re-prompts") { host.requiresApproval }

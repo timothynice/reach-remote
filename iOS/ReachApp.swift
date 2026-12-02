@@ -39,6 +39,8 @@ struct DeviceListView: View {
     @State private var showRemote = false
     @State private var confirmForget = false
     @State private var showSetupHelp = false
+    @State private var showMacSetup = false
+    @State private var forgetError: String?
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
@@ -47,6 +49,25 @@ struct DeviceListView: View {
                         ReachHero()
                             .padding(.top, max(20, min(48, geometry.size.height * 0.06)))
                             .padding(.bottom, 30)
+                        if model.savedMacs.isEmpty {
+                            Button { showMacSetup = true } label: {
+                                HStack(alignment: .top, spacing: 14) {
+                                    Image(systemName: "desktopcomputer").font(.title2).foregroundStyle(ReachHomeStyle.cyan)
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text("Start with your Mac").font(.headline).foregroundStyle(ReachHomeStyle.ink)
+                                        Text("Get the Mac companion, install it, and pair in five simple steps.")
+                                            .font(.subheadline).foregroundStyle(ReachHomeStyle.muted)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                        Text("Set up your Mac →").font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(ReachHomeStyle.cyan).padding(.top, 6)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(ReachHomeStyle.cyan.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                            }.buttonStyle(.plain).accessibilityIdentifier("mac-setup")
+                                .padding(.bottom, 28)
+                        }
                         nearbyDevices
                         if model.savedMacs.isEmpty && model.otherNearbyHosts.isEmpty {
                             Button {
@@ -91,6 +112,7 @@ struct DeviceListView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("Add a Mac", systemImage: "plus") { showRemote = true }
+                        Button("Set up your Mac", systemImage: "desktopcomputer") { showMacSetup = true }
                         Button("Connection help", systemImage: "questionmark.circle") { showSetupHelp = true }
                         Button("Forget trusted Macs", role: .destructive) { confirmForget = true }
                     } label: {
@@ -102,7 +124,8 @@ struct DeviceListView: View {
             }
             .confirmationDialog("Forget trusted Macs?", isPresented: $confirmForget, titleVisibility: .visible) {
                 Button("Forget trusted Macs", role: .destructive) {
-                    model.forgetMacs()
+                    do { try model.forgetMacs() }
+                    catch { forgetError = "Some saved access could not be removed. Unlock your device and try again. Until removal succeeds, some Macs may still be trusted. To revoke this phone immediately, forget trusted devices on your Mac or turn off Allow connections there." }
                 }
                 Button("Cancel", role: .cancel) { }
             } message: {
@@ -110,6 +133,10 @@ struct DeviceListView: View {
             }
             .sheet(isPresented: $showRemote) { RemoteConnectionView(model: model) }
             .sheet(isPresented: $showSetupHelp) { ConnectionHelpView() }
+            .sheet(isPresented: $showMacSetup) { MacSetupView() }
+            .alert("Couldn’t forget all Macs", isPresented: Binding(get: { forgetError != nil }, set: { if !$0 { forgetError = nil } })) {
+                Button("OK", role: .cancel) { forgetError = nil }
+            } message: { Text(forgetError ?? "") }
         }
     }
 
@@ -144,7 +171,7 @@ struct DeviceListView: View {
             if model.savedMacs.isEmpty && model.otherNearbyHosts.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Looking for your Mac").font(.subheadline.weight(.medium)).foregroundStyle(ReachHomeStyle.ink)
-                    Text("Open Reach in your Mac’s menu bar and connect once on the same Wi-Fi. Your Mac will stay here when you’re away.")
+                    Text("Install the Reach Mac companion, open it from Applications, and turn on Allow connections. Use the same network for your first connection.")
                         .font(.subheadline).foregroundStyle(ReachHomeStyle.muted)
                         .fixedSize(horizontal: false, vertical: true).lineSpacing(3)
                     Button { showSetupHelp = true } label: {
@@ -206,17 +233,23 @@ struct PairingView: View {
 
 private struct ConnectionHelpView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var showMacSetup = false
     var body: some View {
         NavigationStack {
             List {
+                Section("New to Reach?") {
+                    Button("Get, install, and pair the Mac companion") { showMacSetup = true }
+                    Text("Requires Reach on both your iPhone or iPad and your Mac (macOS 14 or later).")
+                }
                 Section("Pair once") {
                     Label("Open Reach on your Mac and allow connections. Keep your Mac awake.", systemImage: "display")
                     Label("For first pairing, use the same Wi-Fi network and allow Local Network access on your iPhone or iPad. Guest networks may prevent discovery.", systemImage: "wifi")
                     Text("Select your Mac, compare the six-digit codes on both devices, and approve only if they match. Reach saves your Mac and its configured remote access securely.")
                 }
-                Section("Select your Mac anywhere") {
-                    Text("Your saved Mac stays in the list when you leave home. Select it as usual: Reach tries a local connection first and uses its secure relay when needed. You don’t need to switch modes, enter an address, or configure your router.")
-                    Text("Remote access must be configured once on the Mac. If you’re pairing from another network, choose Device options → Add a Mac and paste a private pairing invitation from Reach on your Mac.")
+                Section("Optional remote access") {
+                    Text("Your saved Mac stays in the list when you leave home. Select it as usual: Reach tries a local connection first and can use a relay configured on your Mac when needed.")
+                    Text("Reach does not provide a hosted remote-access service. Connecting from another network requires a relay you operate, with hosting, bandwidth, and maintenance at your expense. Configure it on your Mac first. For first pairing away from home, choose Device options → Add a Mac and paste your Mac’s private invitation.")
+                    Link("Self-hosting instructions", destination: ReachDownloads.selfHosting)
                 }
                 Section("If you can’t connect") {
                     Text("Make sure your Mac is awake, Reach is running, and Allow connections is on. Screen Recording shares the desktop; Accessibility enables mouse and keyboard control. After granting Screen Recording, reopen Reach if macOS asks.")
@@ -231,7 +264,12 @@ private struct ConnectionHelpView: View {
                 Section("While connected") {
                     Text("Open Session options → Help for gestures, keyboard controls, scrolling, and monitor switching.")
                 }
+                Section("Support and privacy") {
+                    Link("Reach support", destination: ReachDownloads.support)
+                    Link("Privacy policy", destination: ReachDownloads.privacy)
+                }
             }
+            .sheet(isPresented: $showMacSetup) { MacSetupView() }
             .navigationTitle("Connection help").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

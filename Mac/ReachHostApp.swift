@@ -40,6 +40,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         #endif
+        HostLoginItem.shared.enableOnFirstLaunch()
         guard !CGPreflightScreenCaptureAccess() || !AXIsProcessTrusted() || !UserDefaults.standard.bool(forKey: "hostWelcomed") else { return }
         UserDefaults.standard.set(true, forKey: "hostWelcomed")
         HostPanelWindow.shared.show()
@@ -206,7 +207,7 @@ final class HostModel: ObservableObject {
     @Published var clipboardEnabled = false
     @Published var streaming = false
     @Published var videoDiagnostics = ""
-    @Published var enabled = true
+    @Published var enabled = UserDefaults.standard.object(forKey: "allowConnections") as? Bool ?? true
     @Published var relayURL = UserDefaults.standard.string(forKey: "relayURL") ?? ""
     @Published var relayRoom = ""
     private let capture = DesktopCapture()
@@ -330,8 +331,8 @@ final class HostModel: ObservableObject {
                 if self.peer.connected { await self.beginStreaming() }
             }
         })
-        peer.startHosting()
-        if let config = ReachRelayConfiguration.load() {
+        if enabled { peer.startHosting() }
+        if enabled, let config = ReachRelayConfiguration.load() {
             relayURL = config.url.absoluteString
             peer.connectRelay(url: config.url, room: config.room)
         }
@@ -549,22 +550,34 @@ final class HostModel: ObservableObject {
         return true
     }
 
-    func removeRelay() {
-        ReachRelayConfiguration.clear()
+    func forgetTrustedDevices() throws {
+        let resume = enabled
+        setEnabled(false)
+        try peer.forgetTrustedDevices()
+        if resume { setEnabled(true) }
+    }
+
+    func removeRelay() throws {
+        let resume = enabled
+        // A Keychain failure must not leave an apparently removed relay active or reconnecting.
+        setEnabled(false)
+        try ReachRelayConfiguration.clear()
         relayRestore?.cancel()
         relayURL = ""
         relayRoom = ""
         UserDefaults.standard.removeObject(forKey: "relayURL")
         peer.disconnect()
-        if enabled { peer.startHosting() }
+        if resume { setEnabled(true) }
     }
 
     func setEnabled(_ value: Bool) {
         enabled = value
+        UserDefaults.standard.set(value, forKey: "allowConnections")
         if value {
             peer.startHosting()
             if let config = ReachRelayConfiguration.load() { peer.connectRelay(url: config.url, room: config.room) }
         } else {
+            relayRestore?.cancel(); relayRestore = nil
             peer.stopHosting()
             input.releaseAll()
             captureGeneration += 1

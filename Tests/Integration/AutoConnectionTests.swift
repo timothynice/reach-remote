@@ -39,7 +39,7 @@ import Foundation
         precondition(connector.route == nil)
         let prefix = "com.timothynice.reach.tests.destinations." + UUID().uuidString
         let store = SavedMacStore(namespace: prefix)
-        defer { store.clear() }
+        defer { try? store.clear() }
         let identity = Data(repeating: 1, count: 32), another = Data(repeating: 2, count: 32)
         let relay = try ReachRelayConfiguration(url: URL(string: "wss://example.com/tunnel")!, room: String(repeating: "a", count: 64))
         try store.save(SavedMac(identity: identity, name: "Mac"))
@@ -58,7 +58,7 @@ import Foundation
         let modern = try PropertyListEncoder().encode(ReachSecurePayload(approved: true, supportsConnectionProfile: true))
         let legacyDecoded = try PropertyListDecoder().decode(LegacyApproval.self, from: modern)
         precondition(legacyDecoded.approved == true)
-        store.clear(); precondition(store.load().isEmpty)
+        try store.clear(); precondition(store.load().isEmpty)
         print("PASS: local-first, timed fallback, pairing grace, immediate failure, retry deduplication, cancellation, relay-only, unavailable, identity-based persistence, and profile roles")
     }
 }

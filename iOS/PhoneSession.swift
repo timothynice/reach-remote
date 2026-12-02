@@ -129,9 +129,12 @@ final class PhoneSession: ObservableObject {
             try destinations.save(mac); savedMacs = destinations.load(); selectedMac = mac; hostName = mac.name
         } catch { message = "Couldn’t save this Mac securely. Try connecting again." }
     }
-    func forgetMacs() {
-        disconnect(); peer.forgetTrustedDevices(); ReachRelayConfiguration.clear()
-        destinations.clear(); savedMacs = []
+    func forgetMacs() throws {
+        disconnect()
+        try peer.forgetTrustedDevices()
+        try ReachRelayConfiguration.clear()
+        try destinations.clear()
+        savedMacs = []
     }
     func disconnect() {
         displayPreviews = [:]; queuedDisplay = nil

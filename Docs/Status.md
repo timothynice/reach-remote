@@ -1,4 +1,4 @@
-# Developer preview status
+# Release status — 1.0
 
 Reach is functional software with a native Mac host and universal iPhone/iPad client. The maintainer has used a physical iPhone for desktop viewing, pointer/keyboard control, caret visibility, scrolling, monitor switching, foreground reconnection and cellular relay access. Automatic saved-Mac routing has owner-reported acceptance. That does not validate every device, application or network.
 
@@ -17,6 +17,6 @@ The verification gate exercises authenticated real TCP/WSS transport; pairing, t
 
 ## Deliberate boundaries
 
-No account, public hosted relay, public TestFlight enrollment, App Store distribution, automatic Mac updater, remote wake, pre-login/FileVault access or private virtual-display creation is included. Remote transport is outbound WSS relay rather than ICE/STUN direct traversal. Video uses H.264; HEVC is not implemented. Clipboard transfer is explicit/opt-in. The scroll rail controls speed and direction, not absolute document position.
+No account, public hosted relay, public TestFlight enrollment, automatic Mac updater, remote wake, pre-login/FileVault access or private virtual-display creation is included. Remote transport is outbound WSS relay rather than ICE/STUN direct traversal. Video uses H.264; HEVC is not implemented. Clipboard transfer is explicit/opt-in. The scroll rail controls speed and direction, not absolute document position.
 
-Local use needs no relay. Self-hosted remote use requires a public TLS endpoint and ongoing server/dependency maintenance. Keep resource limits conservative and monitor bandwidth before adding users. This is a developer preview, not a managed service or a promise of production availability.
+Local use needs no relay. Self-hosted remote use requires a public TLS endpoint and ongoing server/dependency maintenance. Keep resource limits conservative and monitor bandwidth before adding users. Reach does not operate a managed relay service or promise the availability of a relay operated by someone else. The free mobile App Store release is being prepared for review.

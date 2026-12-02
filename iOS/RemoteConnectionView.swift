@@ -19,8 +19,8 @@ struct RemoteConnectionView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
                         Image(systemName: "display").font(.system(size: 30, weight: .thin)).foregroundStyle(ReachStyle.accent)
-                        Text("Pair once. Connect anywhere.").font(.title2.weight(.semibold))
-                        Text("The easiest way to add your Mac is to select it while both devices are on the same Wi-Fi. If you’re away, paste a private pairing invitation copied from Reach on your Mac.")
+                        Text("Add your own Mac").font(.title2.weight(.semibold))
+                        Text("For nearby use, select your Mac while both devices are on the same network. Pairing from another network requires your own configured relay and a private invitation copied from Reach on your Mac.")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }.padding(.vertical, 12)
                 }
@@ -28,7 +28,7 @@ struct RemoteConnectionView: View {
                     Button { pasteInvitation() } label: { Label("Paste Mac invitation", systemImage: "doc.on.clipboard") }
                     if configuration != nil { Label("Invitation ready", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
                 } footer: {
-                    Text("After pairing, select your saved Mac on any network. Reach chooses the connection automatically. Keep your invitation private.")
+                    Text("Reach can choose a nearby connection or your configured relay automatically. No hosted relay service is included. Keep your invitation private.")
                 }
                 if let error { Section { Text(error).foregroundStyle(.red).font(.subheadline) } }
                 Section {
@@ -40,6 +40,8 @@ struct RemoteConnectionView: View {
                             .accessibilityIdentifier("relay-url").accessibilityLabel("Secure relay address")
                         SecureField("Private room", text: $room).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .accessibilityIdentifier("relay-room").accessibilityLabel("Private relay room")
+                        Text("Self-hosted remote access requires a server you operate and pay for, including bandwidth and maintenance.").font(.footnote).foregroundStyle(.secondary)
+                        Link("Self-hosting instructions", destination: ReachDownloads.selfHosting)
                     }
                 }
             }
