@@ -17,6 +17,11 @@ struct EncodedDesktopFrame: Sendable {
     let encoderID: UUID
 }
 
+struct DesktopCaptureFailure: Sendable {
+    let message: String
+    let encoderID: UUID
+}
+
 /// Capture and encoding stay off the main thread. Only one encoder session is active.
 final class DesktopCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     private let queue = DispatchQueue(label: "reach.capture", qos: .userInteractive)
@@ -27,7 +32,7 @@ final class DesktopCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     private var applyingQuality = false
     private var pendingQuality: (bitrate: Int, fps: Int, revision: UInt64)?
     // Stream identity and keyframe requests cross framework callback queues through small locks.
-    private let outputStreamID = OSAllocatedUnfairLock<ObjectIdentifier?>(initialState: nil)
+    private let outputStreamID = OSAllocatedUnfairLock<(stream: ObjectIdentifier, encoder: UUID?)?>(initialState: nil)
     private let keyframeRequest = OSAllocatedUnfairLock(initialState: true)
     private var framesPerSecond = 60
     private var encoder: VTCompressionSession?
@@ -45,7 +50,7 @@ final class DesktopCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     private var frameNumber: Int64 = 0
     private(set) var usingHardwareEncoder = false
     var onFrame: (@Sendable (EncodedDesktopFrame) -> Void)?
-    var onError: (@Sendable (String) -> Void)?
+    var onError: (@Sendable (DesktopCaptureFailure) -> Void)?
     private var bitrate = 6_000_000
 
     @MainActor
@@ -61,12 +66,15 @@ final class DesktopCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         let config = Self.makeConfiguration(width: width, height: height, fps: targetFPS)
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let capture = SCStream(filter: filter, configuration: config, delegate: self)
-        try capture.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         stream = capture
         configuration = config
         let streamID = ObjectIdentifier(capture)
-        outputStreamID.withLock { $0 = streamID }
-        do { try await capture.startCapture() }
+        let encoderID = currentEncoderID.withLock { $0 }
+        outputStreamID.withLock { $0 = (streamID, encoderID) }
+        do {
+            try capture.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+            try await capture.startCapture()
+        }
         catch {
             // A failed old start may complete after stop/replacement. Never tear down its successor.
             if stream === capture { await stop() }
@@ -87,10 +95,12 @@ final class DesktopCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             currentEncoderID.withLock { $0 = nil }
             if let encoder { VTCompressionSessionInvalidate(encoder) }
             encoder = nil; encoderContext = nil
+            usingHardwareEncoder = false
             frameNumber = 0
             requestKeyframe()
         }
         try? await old?.stopCapture()
+        try? old?.removeStreamOutput(self, type: .screen)
     }
 
     func requestKeyframe() { keyframeRequest.withLock { $0 = true } }
@@ -183,7 +193,7 @@ final class DesktopCapture: NSObject, SCStreamOutput, SCStreamDelegate {
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         let streamID = ObjectIdentifier(stream)
-        guard outputStreamID.withLock({ $0 == streamID }), type == .screen, sampleBuffer.isValid, encoder != nil, let pixel = sampleBuffer.imageBuffer else { return }
+        guard outputStreamID.withLock({ $0?.stream == streamID }), type == .screen, sampleBuffer.isValid, encoder != nil, let pixel = sampleBuffer.imageBuffer else { return }
         if let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
            let raw = attachments.first?[.status] as? Int,
            SCFrameStatus(rawValue: raw) != .complete { return }
@@ -197,12 +207,21 @@ final class DesktopCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         let properties: CFDictionary? = force ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
         let status = VTCompressionSessionEncodeFrame(encoder, imageBuffer: pixel, presentationTimeStamp: timestamp, duration: CMTime(value: 1, timescale: CMTimeScale(framesPerSecond)), frameProperties: properties, sourceFrameRefcon: nil, infoFlagsOut: nil)
-        if status != noErr { onError?("Video encoding failed (\(status)).") }
+        if status != noErr { reportError("Video encoding failed (\(status)).") }
         frameNumber += 1
     }
 
     func isCurrent(_ frame: EncodedDesktopFrame) -> Bool {
         currentEncoderID.withLock { $0 == frame.encoderID }
+    }
+
+    func isCurrent(_ failure: DesktopCaptureFailure) -> Bool {
+        currentEncoderID.withLock { $0 == failure.encoderID }
+    }
+
+    private func reportError(_ message: String) {
+        guard let id = currentEncoderID.withLock({ $0 }) else { return }
+        onError?(DesktopCaptureFailure(message: message, encoderID: id))
     }
 
     private func encoded(_ sample: CMSampleBuffer, context: EncoderContext) {
@@ -229,8 +248,8 @@ final class DesktopCapture: NSObject, SCStreamOutput, SCStreamDelegate {
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         let streamID = ObjectIdentifier(stream)
-        guard outputStreamID.withLock({ $0 == streamID }) else { return }
-        onError?(error.localizedDescription)
+        guard let encoderID = outputStreamID.withLock({ $0?.stream == streamID ? $0?.encoder : nil }) else { return }
+        onError?(DesktopCaptureFailure(message: error.localizedDescription, encoderID: encoderID))
     }
     enum CaptureError: LocalizedError {
         case encoder(OSStatus)

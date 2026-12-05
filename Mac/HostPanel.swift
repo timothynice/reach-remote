@@ -33,6 +33,52 @@ private struct PanelHeightKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+/// MenuBarExtra can retain its SwiftUI tree after dismissal. Observe the native
+/// window instead of treating SwiftUI appearance as proof that it is visible.
+struct HostInterfaceActivity: NSViewRepresentable {
+    final class Anchor: NSView {
+        weak var host: HostModel?
+        private let id = UUID()
+        private var observers: [NSObjectProtocol] = []
+
+        func detach() {
+            observers.forEach { NotificationCenter.default.removeObserver($0) }
+            observers.removeAll()
+            host?.setInterfaceVisible(id, visible: false)
+        }
+
+        private func updateVisibility() {
+            let visible = window.map { $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible) } ?? false
+            host?.setInterfaceVisible(id, visible: visible)
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            detach()
+            guard let window else { return }
+            let center = NotificationCenter.default
+            observers.append(center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification,
+                                                 object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateVisibility() }
+            })
+            observers.append(center.addObserver(forName: NSWindow.willCloseNotification,
+                                                 object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.detach() }
+            })
+            updateVisibility()
+        }
+    }
+
+    func makeNSView(context: Context) -> Anchor {
+        let view = Anchor()
+        view.host = host
+        return view
+    }
+    let host: HostModel
+    func updateNSView(_ nsView: Anchor, context: Context) {}
+    static func dismantleNSView(_ nsView: Anchor, coordinator: ()) { nsView.detach() }
+}
+
 /// Keep overflow affordances over the content edge, including with Always Show Scrollbars enabled.
 struct HostOverlayScrollStyle: NSViewRepresentable {
     final class Anchor: NSView {
@@ -40,8 +86,10 @@ struct HostOverlayScrollStyle: NSViewRepresentable {
             var ancestor: NSView? = self
             while let view = ancestor {
                 if let scroll = view as? NSScrollView {
-                    scroll.scrollerStyle = .overlay
-                    scroll.autohidesScrollers = false
+                    // Reapplying these setters invalidates AppKit/SwiftUI layout even
+                    // when the value is unchanged. Keep this bridge idempotent.
+                    if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay }
+                    if scroll.autohidesScrollers { scroll.autohidesScrollers = false }
                     return
                 }
                 ancestor = view.superview
@@ -76,20 +124,28 @@ struct HostPopover: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: 360, height: min(contentHeight, max(240, (NSScreen.main?.visibleFrame.height ?? 800) - 64)))
         .onPreferenceChange(PanelHeightKey.self) {
-            contentHeight = ceil($0)
-            onHeightChange?(min(contentHeight, max(240, (NSScreen.main?.visibleFrame.height ?? 800) - 64)))
+            let height = ceil($0)
+            guard height.isFinite, height > 0, abs(contentHeight - height) >= 1 else { return }
+            contentHeight = height
+            onHeightChange?(min(height, max(240, (NSScreen.main?.visibleFrame.height ?? 800) - 64)))
         }
+        .background(HostInterfaceActivity(host: host))
     }
 }
 
 @MainActor
-final class HostPanelWindow {
+final class HostPanelWindow: NSObject, NSWindowDelegate {
     static let shared = HostPanelWindow()
     private var window: NSWindow?
+    func windowWillClose(_ notification: Notification) {
+        window?.contentView = nil
+        window = nil
+    }
     func show() {
         if window == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 440),
                                   styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+            window.delegate = self
             window.title = "Reach"
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: HostPopover(host: .shared) { [weak window] height in
@@ -180,7 +236,7 @@ struct HostPanel: View {
                 Text("Connect from your iPhone or iPad").font(.subheadline.weight(.medium))
                 Text("Open Reach and select this Mac. Pair once on the same Wi-Fi; Reach remembers the connection.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if ReachRelayConfiguration.load() != nil {
+                if host.relayConfigured {
                     Button { copyInvitation() } label: {
                         Label(copiedInvitation ? "Invitation copied" : "Copy pairing invitation", systemImage: copiedInvitation ? "checkmark" : "doc.on.doc")
                     }.font(.caption).padding(.top, 3)

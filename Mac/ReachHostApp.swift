@@ -8,7 +8,7 @@ import Combine
 @main
 struct ReachHostApp: App {
     @NSApplicationDelegateAdaptor(HostAppDelegate.self) private var delegate
-    @StateObject private var host = HostModel.shared
+    private let host = HostModel.shared
     var body: some Scene {
         MenuBarExtra {
             HostPopover(host: host)
@@ -135,7 +135,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate {
         let stats = CaptureSmokeStats()
         var result: [String: Any] = ["screenPermission": CGPreflightScreenCaptureAccess(), "accessibilityPermission": AXIsProcessTrusted()]
         capture.onFrame = { frame in stats.record(frame) }
-        capture.onError = { error in stats.recordError(error) }
+        capture.onError = { error in stats.recordError(error.message) }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first else {
@@ -204,19 +204,26 @@ final class HostModel: ObservableObject {
     @Published var status = "Ready when you are"
     @Published var displays: [SCDisplay] = []
     @Published var selectedDisplay: UInt32 = CGMainDisplayID()
-    @Published var clipboardEnabled = false
-    @Published var streaming = false
+    @Published var clipboardEnabled = false {
+        didSet {
+            if clipboardEnabled { clipboardChange = NSPasteboard.general.changeCount }
+            updateActivity()
+        }
+    }
+    @Published var streaming = false { didSet { updateActivity() } }
     @Published var videoDiagnostics = ""
     @Published var enabled = UserDefaults.standard.object(forKey: "allowConnections") as? Bool ?? true
     @Published var relayURL = UserDefaults.standard.string(forKey: "relayURL") ?? ""
     @Published var relayRoom = ""
+    @Published private(set) var relayConfigured = ReachRelayConfiguration.load() != nil
     private let capture = DesktopCapture()
     private let input = DesktopInput()
     private let focusTracker = DesktopFocusTracker()
     private let scrollTarget = DesktopScrollTarget()
-    private var permissionTimer: Timer?
-    private var clipboardTimer: Timer?
-    private var clipboardChange = NSPasteboard.general.changeCount
+    private let activity = HostActivity()
+    private var visibleInterfaces = Set<UUID>()
+    private var sessionConnected = false
+    private var clipboardChange: Int?
     private var observers: [NSObjectProtocol] = []
     private var cancellables = Set<AnyCancellable>()
     private var captureGeneration = 0
@@ -266,14 +273,9 @@ final class HostModel: ObservableObject {
         }
         peer.$connected.dropFirst().sink { [weak self] connected in
             guard let self else { return }
+            self.updateActivity(connected: connected)
             if !connected {
-                self.input.releaseAll()
-                self.focusPoll?.cancel(); self.qualityUpdate?.cancel(); self.qualityUpdate = nil
-                self.qualityRestart?.cancel()
-                self.focusTracker.setEnabled(false)
-                self.scrollTarget.cancel()
-                self.captureGeneration += 1
-                self.streaming = false
+                self.stopSessionWork()
                 Task { await self.capture.stop() }
                 self.status = "Ready when you are"
             }
@@ -295,28 +297,41 @@ final class HostModel: ObservableObject {
             }
         }
         capture.onError = { [weak self] error in
-            Task { @MainActor in self?.status = error; self?.streaming = false }
+            Task { @MainActor in
+                guard let self, self.capture.isCurrent(error) else { return }
+                self.stopSessionWork()
+                self.status = error.message
+                self.peer.send(.status(error.message))
+                await self.capture.stop()
+            }
         }
-        permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refreshPermissions(); self?.adaptQuality() }
+        activity.onMaintenance = { [weak self] in
+            self?.refreshPermissions()
+            if self?.streaming == true { self?.adaptQuality() }
         }
-        clipboardTimer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.checkClipboard() }
-        }
+        activity.onClipboard = { [weak self] in self?.checkClipboard() }
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.refreshPermissions() }
+        })
         let workspace = NSWorkspace.shared.notificationCenter
         observers.append(workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
                 self.sleeping = true
                 self.peer.send(.status("Mac is going to sleep"))
-                self.peer.disconnect()
-                self.input.releaseAll()
+                self.peer.stopHosting()
+                self.stopSessionWork()
+                self.relayRestore?.cancel(); self.relayRestore = nil
+                await self.capture.stop()
+                self.updateActivity()
             }
         })
         observers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
                 self.sleeping = false
+                self.refreshPermissions()
+                self.updateActivity()
                 self.status = "Awake and ready"
                 if self.enabled {
                     self.peer.startHosting()
@@ -327,7 +342,6 @@ final class HostModel: ObservableObject {
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                await self.loadDisplays()
                 if self.peer.connected { await self.beginStreaming() }
             }
         })
@@ -336,13 +350,45 @@ final class HostModel: ObservableObject {
             relayURL = config.url.absoluteString
             peer.connectRelay(url: config.url, room: config.room)
         }
-        if screenAllowed { Task { await loadDisplays() } }
+    }
+
+    func setInterfaceVisible(_ id: UUID, visible: Bool) {
+        if visible {
+            guard visibleInterfaces.insert(id).inserted else { return }
+            refreshPermissions()
+        } else {
+            guard visibleInterfaces.remove(id) != nil else { return }
+        }
+        updateActivity()
+    }
+
+    private func updateActivity(connected: Bool? = nil) {
+        // Combine publishes before ReachPeer's stored value changes.
+        if let connected { sessionConnected = connected }
+        activity.update(interfaceVisible: !visibleInterfaces.isEmpty,
+                        connected: sessionConnected, streaming: streaming,
+                        clipboardEnabled: clipboardEnabled, sleeping: sleeping)
+    }
+
+    private func stopSessionWork() {
+        input.releaseAll()
+        focusPoll?.cancel(); focusPoll = nil
+        qualityUpdate?.cancel(); qualityUpdate = nil
+        qualityRestart?.cancel(); qualityRestart = nil
+        selectionRestart?.cancel(); selectionRestart = nil
+        focusTracker.setEnabled(false)
+        scrollTarget.cancel()
+        captureGeneration += 1
+        restartPending = false
+        streaming = false
+        displays = []
+        if !videoDiagnostics.isEmpty { videoDiagnostics = "" }
+        observedFrames = 0; droppedFrames = 0; healthyIntervals = 0; totalFrames = 0
     }
 
     func requestScreen() {
         if !CGRequestScreenCaptureAccess() { openSettings("Privacy_ScreenCapture") }
         refreshPermissions()
-        if screenAllowed { Task { await loadDisplays() } }
     }
 
     func requestInput() {
@@ -357,25 +403,33 @@ final class HostModel: ObservableObject {
 
     private func refreshPermissions() {
         let previous = screenAllowed
-        screenAllowed = CGPreflightScreenCaptureAccess()
-        inputAllowed = AXIsProcessTrusted()
+        let screen = CGPreflightScreenCaptureAccess()
+        let input = AXIsProcessTrusted()
+        if screenAllowed != screen { screenAllowed = screen }
+        if inputAllowed != input { inputAllowed = input }
         if screenAllowed && !previous {
-            Task { await loadDisplays(); if peer.connected { await beginStreaming() } }
+            if peer.connected { Task { await beginStreaming() } }
         }
         if !screenAllowed && streaming {
-            streaming = false
+            stopSessionWork()
             Task { await capture.stop() }
             peer.send(.status("Screen Recording permission is required on the Mac"))
         }
     }
 
     func loadDisplays() async {
+        guard peer.connected else { return }
+        let generation = captureGeneration
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            guard peer.connected, generation == captureGeneration else { return }
             displays = content.displays
             if !displays.contains(where: { $0.displayID == selectedDisplay }), let first = displays.first { selectedDisplay = first.displayID }
             sendDisplays()
-        } catch { status = "Allow Screen Recording, then reopen Reach if macOS asks. \(error.localizedDescription)" }
+        } catch {
+            guard peer.connected, generation == captureGeneration else { return }
+            status = "Allow Screen Recording, then reopen Reach if macOS asks. \(error.localizedDescription)"
+        }
     }
 
     private func sendDisplays() {
@@ -389,7 +443,8 @@ final class HostModel: ObservableObject {
     }
 
     func beginStreaming() async {
-        guard enabled, peer.connected else { return }
+        guard enabled, peer.connected, !sleeping else { return }
+        refreshPermissions()
         guard !switchingDisplay else { restartPending = true; return }
         switchingDisplay = true
         streaming = false
@@ -544,6 +599,7 @@ final class HostModel: ObservableObject {
         guard let url = URL(string: relayURL), url.scheme == "wss" else { status = "Enter a secure wss:// relay URL"; return false }
         do { try ReachRelayConfiguration(url: url, room: relayRoom).save() }
         catch { status = "Could not save relay settings: \(error.localizedDescription)"; return false }
+        relayConfigured = true
         UserDefaults.standard.set(relayURL, forKey: "relayURL")
         peer.connectRelay(url: url, room: relayRoom)
         relayRoom = ""
@@ -562,6 +618,7 @@ final class HostModel: ObservableObject {
         // A Keychain failure must not leave an apparently removed relay active or reconnecting.
         setEnabled(false)
         try ReachRelayConfiguration.clear()
+        relayConfigured = false
         relayRestore?.cancel()
         relayURL = ""
         relayRoom = ""
@@ -579,10 +636,8 @@ final class HostModel: ObservableObject {
         } else {
             relayRestore?.cancel(); relayRestore = nil
             peer.stopHosting()
-            input.releaseAll()
-            captureGeneration += 1
+            stopSessionWork()
             Task { await capture.stop() }
-            streaming = false
         }
     }
 }
