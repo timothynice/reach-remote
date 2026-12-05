@@ -28,7 +28,7 @@ Reach runs locally without an account or server. For access across networks, dep
 
 ## Install
 
-[Download the signed and notarized Mac host](https://github.com/timothynice/reach-remote/releases/tag/v1.0), or build it from source. [Install the free iPhone/iPad app from the App Store](https://apps.apple.com/app/id6834884206), or build it with Xcode and your own signing team. There is no public TestFlight enrollment. The Mac download has no automatic updater.
+[Download the signed and notarized Mac host](https://github.com/timothynice/reach-remote/releases/latest), or build it from source. [Install the free iPhone/iPad app from the App Store](https://apps.apple.com/app/id6834884206), or build it with Xcode and your own signing team. There is no public TestFlight enrollment. The Mac download has no automatic updater.
 
 ## Build and connect
 

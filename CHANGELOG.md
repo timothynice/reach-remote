@@ -1,13 +1,13 @@
 # Changelog
 
-## 1.0.1 — Internal candidate / source update
+## 1.0.1 — Mac companion release
 
 - Pause permission and clipboard polling when the Mac host is idle; retain event-driven discovery and configured remote access.
 - Load display/capture resources only for authenticated sessions and release them on disconnect, pause, sleep, or capture failure.
 - Release closed settings/panel view trees, avoid redundant scroll/layout updates, and keep Keychain reads out of UI rendering.
 - Add timer lifecycle, repeated encoder teardown, and stale-error regression checks plus an isolated idle UI benchmark.
 
-The public download and App Store remain at 1.0 until separately released. No quantified long-term RAM, battery, or latency improvement is claimed.
+The Mac companion is available as a signed, notarized 1.0.1 download and works with the public iPhone/iPad App Store app, version 1.0. Mobile 1.0.1 remains an internal TestFlight candidate. No quantified long-term RAM, battery, or latency improvement is claimed.
 
 ## 1.0 — Public release
 
