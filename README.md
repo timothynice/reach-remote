@@ -20,6 +20,7 @@ Reach runs locally without an account or server. For access across networks, dep
 - Keyboard modifier/shortcut row and caret-aware viewport positioning.
 - Multiple monitors with per-display zoom/position; monitor pill or three-finger tap opens the swipe browser.
 - Bonjour discovery, persistent device trust, explicit clipboard controls and automatic local/relay selection.
+- Idle host work pauses when no interface or session needs it; capture resources are created for authenticated sessions and released on disconnect.
 - Start at login is on by default on first launch; change it in Mac Settings → General. A later opt-out in Reach or macOS is respected.
 - Authenticated end-to-end encrypted desktop/input transport. The custom protocol has **not** had an independent security audit.
 
@@ -27,7 +28,7 @@ Reach runs locally without an account or server. For access across networks, dep
 
 ## Install
 
-[Download the signed and notarized Mac host](https://github.com/timothynice/reach-remote/releases/tag/v1.0), or build it from source. The iPhone/iPad App Store release is being prepared for review. Until it is approved, you can build the mobile app with Xcode and your own signing team. There is no public TestFlight enrollment. The Mac download has no automatic updater.
+[Download the signed and notarized Mac host](https://github.com/timothynice/reach-remote/releases/tag/v1.0), or build it from source. [Install the free iPhone/iPad app from the App Store](https://apps.apple.com/app/id6834884206), or build it with Xcode and your own signing team. There is no public TestFlight enrollment. The Mac download has no automatic updater.
 
 ## Build and connect
 

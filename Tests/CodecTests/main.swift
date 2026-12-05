@@ -88,10 +88,26 @@ struct CodecSmokeTest {
         capture.encode(source, timestamp: CMTime(value: 2, timescale: 60))
         try check(wait(results.encoded) == .success, "Replacement encoder produced no frame")
         let replacement = results.frame!
+        let staleFailure = DesktopCaptureFailure(message: "Synthetic old error", encoderID: frame.encoderID)
+        try check(!capture.isCurrent(staleFailure), "An old capture failure must not stop a replacement encoder")
         try check(replacement.encoderID != frame.encoderID && capture.isCurrent(replacement) && replacement.keyframe,
                   "Replacement encoder must have a new generation and start with a keyframe")
         await capture.stop()
         try check(!capture.isCurrent(replacement), "Stopping must invalidate queued frame delivery")
+        try check(!capture.isCurrent(DesktopCaptureFailure(message: "Synthetic stopped error", encoderID: replacement.encoderID)),
+                  "Stop must also invalidate queued capture errors")
+        try check(!capture.usingHardwareEncoder, "Idle capture must not report a retained hardware encoder")
+        for index in 3..<8 {
+            try capture.makeEncoder(width: width, height: height)
+            capture.encode(source, timestamp: CMTime(value: Int64(index), timescale: 60))
+            try check(wait(results.encoded) == .success, "Reconnect encoder produced no frame")
+            let reconnected = results.frame!
+            try check(reconnected.keyframe && capture.isCurrent(reconnected), "Reconnect must begin with a current keyframe")
+            await capture.stop()
+            await capture.stop()
+            try check(!capture.isCurrent(reconnected) && !capture.usingHardwareEncoder,
+                      "Repeated disconnect must release the encoder and invalidate delivery")
+        }
         print("PASS: real VideoToolbox H.264 encode→AVCC→decode, IDR/SPS/PPS, 320×240 dimensions, luma \(luma). Synthetic source; screen capture not tested.")
     }
     static func main() async {

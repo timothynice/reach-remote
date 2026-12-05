@@ -13,16 +13,21 @@ final class HostSettingsSelection: ObservableObject {
 
 /// A retained window keeps confirmations alive when the menu bar popover dismisses.
 @MainActor
-final class HostSettingsWindow {
+final class HostSettingsWindow: NSObject, NSWindowDelegate {
     static let shared = HostSettingsWindow()
     private var window: NSWindow?
     private let selection = HostSettingsSelection()
+    func windowWillClose(_ notification: Notification) {
+        window?.contentView = nil
+        window = nil
+    }
     func show(_ page: HostSettingsPage) {
         selection.page = page
         if window == nil {
             let height = min(660, (NSScreen.main?.visibleFrame.height ?? 800) - 100)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: height),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            window.delegate = self
             window.title = "Reach Settings"
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: HostSettingsView(host: .shared, selection: selection))
@@ -68,6 +73,7 @@ struct HostSettingsView: View {
             }.scrollIndicators(.visible).scrollBounceBehavior(.basedOnSize)
         }
         .background(Color(nsColor: .windowBackgroundColor))
+        .background(HostInterfaceActivity(host: host))
         .onAppear { loginItem.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in loginItem.refresh() }
         .alert(confirmation == .forgetDevices ? "Forget all trusted devices?" : "Remove remote access?",
@@ -135,8 +141,8 @@ struct HostSettingsView: View {
         Group {
             heading("Reach beyond your Wi-Fi", detail: "Optional setup for your own secure relay. Local connections work without it.")
             section("Remote access") {
-                Label(ReachRelayConfiguration.load() == nil ? "Not configured" : "Remote access configured",
-                      systemImage: ReachRelayConfiguration.load() == nil ? "globe" : "checkmark.shield")
+                Label(!host.relayConfigured ? "Not configured" : "Remote access configured",
+                      systemImage: !host.relayConfigured ? "globe" : "checkmark.shield")
                     .font(.subheadline.weight(.medium))
                 Text("Remote access requires a relay you operate and pay for, including hosting, bandwidth, and maintenance. Reach does not provide hosted relay access. Configure your relay here; paired devices receive the setup securely and choose local or remote access automatically.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -167,7 +173,7 @@ struct HostSettingsView: View {
                 }.font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
             }
-            if ReachRelayConfiguration.load() != nil {
+            if host.relayConfigured {
                 section("Remove remote access") {
                     Text("Disconnect the current session and remove this Mac’s saved relay setup. Local access remains available.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

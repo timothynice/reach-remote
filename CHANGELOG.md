@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.1 — Internal candidate / source update
+
+- Pause permission and clipboard polling when the Mac host is idle; retain event-driven discovery and configured remote access.
+- Load display/capture resources only for authenticated sessions and release them on disconnect, pause, sleep, or capture failure.
+- Release closed settings/panel view trees, avoid redundant scroll/layout updates, and keep Keychain reads out of UI rendering.
+- Add timer lifecycle, repeated encoder teardown, and stale-error regression checks plus an isolated idle UI benchmark.
+
+The public download and App Store remain at 1.0 until separately released. No quantified long-term RAM, battery, or latency improvement is claimed.
+
+## 1.0 — Public release
+
+Free universal iPhone/iPad App Store client, signed/notarized Mac companion, guided Mac setup, persistent local/relay routing, and public setup/privacy/support pages. Optional remote access uses a relay operated and funded by the user.
+
 ## 0.1.0 — Developer preview
 
 Initial source release of Reach, a native portrait-first Mac remote desktop client for iPhone and iPad.
