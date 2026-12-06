@@ -20,6 +20,7 @@ struct EncodedDesktopFrame: Sendable {
 struct DesktopCaptureFailure: Sendable {
     let message: String
     let encoderID: UUID
+    var screenPermissionDenied = false
 }
 
 /// Capture and encoding stay off the main thread. Only one encoder session is active.
@@ -249,7 +250,9 @@ final class DesktopCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         let streamID = ObjectIdentifier(stream)
         guard let encoderID = outputStreamID.withLock({ $0?.stream == streamID ? $0?.encoder : nil }) else { return }
-        onError?(DesktopCaptureFailure(message: error.localizedDescription, encoderID: encoderID))
+        let nativeError = error as NSError
+        onError?(DesktopCaptureFailure(message: error.localizedDescription, encoderID: encoderID,
+            screenPermissionDenied: nativeError.domain == SCStreamErrorDomain && nativeError.code == SCStreamError.Code.userDeclined.rawValue))
     }
     enum CaptureError: LocalizedError {
         case encoder(OSStatus)

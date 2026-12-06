@@ -220,6 +220,7 @@ struct HostPanel: View {
                     Text("Finish setting up").font(.headline)
                     HostPermissionRow(title: "Screen Recording", detail: "See your desktop on your device.", allowed: host.screenAllowed, action: host.requestScreen)
                     HostPermissionRow(title: "Accessibility", detail: "Control your mouse and keyboard.", allowed: host.inputAllowed, action: host.requestInput)
+                    HostPermissionRecovery(host: host)
                 }
             }
             VStack(spacing: 14) {
@@ -283,6 +284,25 @@ struct HostPermissionRow: View {
             }
             Spacer(minLength: 4)
             if !allowed { Button("Allow", action: action).controlSize(.small).accessibilityLabel("Allow \(title)") }
+        }
+    }
+}
+
+struct HostPermissionRecovery: View {
+    @ObservedObject var host: HostModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !host.screenAllowed || !host.inputAllowed {
+                Text("Already enabled in System Settings? Quit and reopen Reach, then check again. If access is still unavailable after an update, remove Reach from the affected permission list and add the copy in Applications again.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Button(host.checkingPermissions ? "Checking…" : "Check Again") { host.checkPermissions() }
+                .controlSize(.small).disabled(host.checkingPermissions)
+            if !host.permissionCheckMessage.isEmpty {
+                Text(host.permissionCheckMessage).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

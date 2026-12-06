@@ -201,6 +201,10 @@ final class HostModel: ObservableObject {
     let peer = ReachPeer(role: .host, name: Host.current().localizedName ?? "My Mac")
     @Published var screenAllowed = CGPreflightScreenCaptureAccess()
     @Published var inputAllowed = AXIsProcessTrusted()
+    @Published private(set) var checkingPermissions = false
+    @Published private(set) var permissionCheckMessage = ""
+    private var screenPermission = HostScreenPermission(preflight: CGPreflightScreenCaptureAccess())
+    private var returningFromPermissionSettings = false
     @Published var status = "Ready when you are"
     @Published var displays: [SCDisplay] = []
     @Published var selectedDisplay: UInt32 = CGMainDisplayID()
@@ -299,6 +303,10 @@ final class HostModel: ObservableObject {
         capture.onError = { [weak self] error in
             Task { @MainActor in
                 guard let self, self.capture.isCurrent(error) else { return }
+                if error.screenPermissionDenied {
+                    self.screenPermission.denied()
+                    self.screenAllowed = false
+                }
                 self.stopSessionWork()
                 self.status = error.message
                 self.peer.send(.status(error.message))
@@ -311,7 +319,14 @@ final class HostModel: ObservableObject {
         }
         activity.onClipboard = { [weak self] in self?.checkClipboard() }
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.refreshPermissions() }
+            Task { @MainActor in
+                guard let self else { return }
+                self.refreshPermissions()
+                if self.returningFromPermissionSettings {
+                    self.returningFromPermissionSettings = false
+                    self.checkPermissions()
+                }
+            }
         })
         let workspace = NSWorkspace.shared.notificationCenter
         observers.append(workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
@@ -387,8 +402,7 @@ final class HostModel: ObservableObject {
     }
 
     func requestScreen() {
-        if !CGRequestScreenCaptureAccess() { openSettings("Privacy_ScreenCapture") }
-        refreshPermissions()
+        checkPermissions(openScreenSettingsOnDenial: true)
     }
 
     func requestInput() {
@@ -398,15 +412,58 @@ final class HostModel: ObservableObject {
     }
 
     private func openSettings(_ anchor: String) {
+        returningFromPermissionSettings = true
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }
+    }
+
+    func checkPermissions(openScreenSettingsOnDenial: Bool = false) {
+        guard !checkingPermissions else { return }
+        checkingPermissions = true
+        permissionCheckMessage = ""
+        Task {
+            defer { checkingPermissions = false }
+            refreshPermissions()
+            do {
+                _ = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                screenPermission.verified()
+                screenAllowed = screenPermission.allowed
+                inputAllowed = AXIsProcessTrusted()
+                permissionCheckMessage = inputAllowed ? "Permissions are ready." : "Accessibility is still unavailable to this copy of Reach."
+                if peer.connected && !streaming { await beginStreaming() }
+            } catch {
+                recordScreenPermissionError(error)
+                permissionCheckMessage = error.localizedDescription
+                if Self.isScreenPermissionDenied(error), openScreenSettingsOnDenial {
+                    openSettings("Privacy_ScreenCapture")
+                }
+            }
+        }
+    }
+
+    private static func isScreenPermissionDenied(_ error: Error) -> Bool {
+        let error = error as NSError
+        return error.domain == SCStreamErrorDomain && error.code == SCStreamError.Code.userDeclined.rawValue
+    }
+
+    private func recordScreenPermissionError(_ error: Error) {
+        guard Self.isScreenPermissionDenied(error) else { return }
+        screenPermission.denied()
+        screenAllowed = false
     }
 
     private func refreshPermissions() {
         let previous = screenAllowed
-        let screen = CGPreflightScreenCaptureAccess()
+        screenPermission.refresh(preflight: CGPreflightScreenCaptureAccess())
+        let screen = screenPermission.allowed
         let input = AXIsProcessTrusted()
         if screenAllowed != screen { screenAllowed = screen }
-        if inputAllowed != input { inputAllowed = input }
+        if inputAllowed != input {
+            inputAllowed = input
+            if streaming {
+                status = input ? "Connected · end-to-end encrypted" : "Viewing · allow Accessibility for control"
+                peer.send(.status(status))
+            }
+        }
         if screenAllowed && !previous {
             if peer.connected { Task { await beginStreaming() } }
         }
@@ -423,12 +480,19 @@ final class HostModel: ObservableObject {
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard peer.connected, generation == captureGeneration else { return }
+            screenPermission.verified()
+            screenAllowed = true
             displays = content.displays
             if !displays.contains(where: { $0.displayID == selectedDisplay }), let first = displays.first { selectedDisplay = first.displayID }
             sendDisplays()
         } catch {
             guard peer.connected, generation == captureGeneration else { return }
-            status = "Allow Screen Recording, then reopen Reach if macOS asks. \(error.localizedDescription)"
+            displays = []
+            recordScreenPermissionError(error)
+            status = Self.isScreenPermissionDenied(error)
+                ? "Screen Recording is unavailable. If already enabled in Settings, quit and reopen Reach, then check again."
+                : "Could not load displays. \(error.localizedDescription)"
+            peer.send(.status(status))
         }
     }
 
@@ -456,7 +520,8 @@ final class HostModel: ObservableObject {
                 Task { await beginStreaming() }
             }
         }
-        guard screenAllowed else { status = "Screen Recording permission needed"; peer.send(.status(status)); return }
+        // Try the capture API even if CoreGraphics preflight reports no access.
+        // Otherwise an updated app can be trapped behind a stale negative check.
         captureGeneration += 1
         let generation = captureGeneration
         await loadDisplays()
@@ -472,7 +537,10 @@ final class HostModel: ObservableObject {
             capture.requestKeyframe()
             status = inputAllowed ? "Connected · end-to-end encrypted" : "Viewing · allow Accessibility for control"
             peer.send(.status(status))
-        } catch { streaming = false; status = error.localizedDescription; peer.send(.status(status)) }
+        } catch {
+            recordScreenPermissionError(error)
+            streaming = false; status = error.localizedDescription; peer.send(.status(status))
+        }
     }
 
     private func receive(_ message: ReachMessage) {
