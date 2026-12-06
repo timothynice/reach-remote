@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2 — Mac permission recovery
+
+- Try ScreenCaptureKit when connecting even when the Screen Recording preflight reports no access.
+- Keep successful capture permission checks from being overwritten by an unchanged negative preflight; clear that evidence on capture denial or detected revocation.
+- Add Check Again and recovery instructions in the Mac panel and Settings, and recheck after returning from privacy settings.
+- Report display-loading failures to the connected device and refresh the connection status when Accessibility access changes.
+
+Works with the iPhone/iPad App Store app, version 1.0. macOS can still require authentication, a quit/reopen, or re-adding the current copy of Reach to an existing permission list after an update.
+
 ## 1.0.1 — Mac companion release
 
 - Pause permission and clipboard polling when the Mac host is idle; retain event-driven discovery and configured remote access.

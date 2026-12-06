@@ -23,6 +23,7 @@ run_check() {
 run_check core scripts/test-core.sh
 run_check diagnostics scripts/test-diagnostics.sh
 run_check host-activity scripts/test-host-activity.sh
+run_check host-permissions scripts/test-host-permissions.sh
 run_check codec scripts/test-codec.sh
 run_check viewport scripts/test-viewport.sh
 run_check focus scripts/test-focus.sh

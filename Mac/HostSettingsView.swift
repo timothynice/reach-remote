@@ -120,6 +120,7 @@ struct HostSettingsView: View {
                 HostPermissionRow(title: "Screen Recording", detail: "View your desktop securely on iPhone or iPad.", allowed: host.screenAllowed, action: host.requestScreen)
                 Divider()
                 HostPermissionRow(title: "Accessibility", detail: "Control the mouse and keyboard remotely.", allowed: host.inputAllowed, action: host.requestInput)
+                HostPermissionRecovery(host: host)
             }
             section("About Reach") {
                 Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0")")

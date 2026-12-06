@@ -22,6 +22,7 @@ targets:
       base:
         PRODUCT_NAME: Reach
         PRODUCT_BUNDLE_IDENTIFIER: design.timothynice.reach.mac
+        MARKETING_VERSION: '1.0.2'
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
