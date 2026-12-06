@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100" fill="none">
+<defs>
+ <radialGradient id="blue"><stop stop-color="#2062aa" stop-opacity=".25"/><stop offset="1" stop-color="#2062aa" stop-opacity="0"/></radialGradient>
+ <radialGradient id="violet"><stop stop-color="#6350bf" stop-opacity=".16"/><stop offset="1" stop-color="#6350bf" stop-opacity="0"/></radialGradient>
+ <linearGradient id="glass" x1="250" y1="850" x2="1490" y2="130" gradientUnits="userSpaceOnUse"><stop stop-color="#80dbff" stop-opacity="0"/><stop offset=".38" stop-color="#57b8ed" stop-opacity=".04"/><stop offset=".73" stop-color="#7bddff" stop-opacity=".12"/><stop offset="1" stop-color="#416ecc" stop-opacity="0"/></linearGradient>
+ <linearGradient id="rim" x1="170" y1="900" x2="1500" y2="200" gradientUnits="userSpaceOnUse"><stop stop-color="#8ce8ff" stop-opacity="0"/><stop offset=".58" stop-color="#8ce8ff" stop-opacity=".22"/><stop offset="1" stop-color="#8ce8ff" stop-opacity="0"/></linearGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="34"/></filter>
+</defs>
+<ellipse cx="1230" cy="380" rx="600" ry="490" fill="url(#blue)"/>
+<ellipse cx="570" cy="900" rx="780" ry="320" fill="url(#violet)"/>
+<path d="M-140 1090C150 780 490 808 860 540S1270 120 1740 160L1740 430C1330 350 1200 590 890 740S200 860-140 1190Z" fill="url(#glass)"/>
+<path d="M-140 1090C150 780 490 808 860 540S1270 120 1740 160" stroke="url(#rim)" stroke-width="1.2"/>
+<path d="M120 1130C490 740 860 960 1220 670S1570 420 1730 500" stroke="#5c7ecc" stroke-opacity=".06" stroke-width="80" filter="url(#soft)"/>
+<path d="M120 1130C490 740 860 960 1220 670S1570 420 1730 500" stroke="#9cb2ff" stroke-opacity=".07"/>
+</svg>
