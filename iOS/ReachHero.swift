@@ -18,23 +18,32 @@ enum ReachHomeStyle {
 }
 
 struct ReachHero: View {
+    #if STUD0GEN
+    private static let tagline = "Your Mac's models. In your hand."
+    private static let brand = "Stud0Gen"
+    private static let subtitle = "Create locally on your Mac, from your iPhone or iPad."
+    #else
+    private static let tagline = "Your desktop. Made for touch."
+    private static let brand = "REACH"
+    private static let subtitle = "Your Mac. Within reach."
+    #endif
     @ScaledMetric(relativeTo: .largeTitle) private var displaySize: CGFloat = 76
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
                 ReachConnectionGlyph().frame(width: 22, height: 22)
-                Text("Your desktop. Made for touch.")
+                Text(Self.tagline)
                     .font(.footnote).foregroundStyle(ReachHomeStyle.muted)
             }
             .padding(.bottom, 14)
-            Text("REACH")
+            Text(Self.brand)
                 .font(.system(size: displaySize, weight: .regular))
                 .tracking(-displaySize * 0.01)
                 .lineLimit(1).minimumScaleFactor(0.55)
                 .foregroundStyle(ReachHomeStyle.ink)
-                .accessibilityLabel("Reach")
+                .accessibilityLabel(Self.brand)
                 .accessibilityAddTraits(.isHeader)
-            Text("Your Mac. Within reach.")
+            Text(Self.subtitle)
                 .font(.body).foregroundStyle(ReachHomeStyle.muted)
                 .padding(.top, 15)
         }

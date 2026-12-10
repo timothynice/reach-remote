@@ -84,6 +84,7 @@ public struct ReachRelayConfiguration: Codable, Sendable {
 }
 
 public enum ReachMessage: Codable, Sendable {
+    case serviceRequest(ReachServiceRequest), serviceResponse(ReachServiceResponse)
     case video(VideoPacket), input(RemoteInput), displays([RemoteDisplay]), selectDisplay(UInt32)
     case focusTracking(Bool), focus(RemoteFocus), scrollTarget(ScrollTargetState)
     case connectionProfile(ReachRelayConfiguration?)
@@ -96,6 +97,8 @@ public extension ReachMessage {
     func isValid(from sender: String) -> Bool {
         guard sender == "host" || sender == "client" else { return false }
         switch self {
+        case .serviceRequest(let request): return sender == "client" && request.isValid
+        case .serviceResponse(let response): return sender == "host" && response.body.count <= 400_000 && (response.error?.utf8.count ?? 0) <= 4096
         case .video(let packet):
             return sender == "host" && packet.codec == "h264" &&
                 (2...16_384).contains(packet.width) && (2...16_384).contains(packet.height) &&

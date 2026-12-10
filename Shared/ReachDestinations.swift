@@ -68,3 +68,18 @@ public struct SavedMacStore {
     public func cancel() { identityVerified(); relay = nil; route = nil }
     deinit { fallback?.cancel() }
 }
+
+/// Consent is stored separately from pairing trust, keyed by verified public key.
+public struct ReachServiceGrants {
+    private let store: ReachIdentityStore
+    public init(namespace: String = "com.timothynice.reach.services") { store = ReachIdentityStore(namespace: namespace) }
+    public func scopes(for identity: Data) -> Set<ReachServiceScope> {
+        guard let data = store.read(SavedMac.fingerprint(identity)), let scopes = try? JSONDecoder().decode([ReachServiceScope].self, from: data) else { return [] }
+        return Set(scopes)
+    }
+    public func set(_ scopes: Set<ReachServiceScope>, for identity: Data) throws {
+        guard identity.count == 32 else { throw ReachSecurityError.invalidIdentity }
+        try store.write(SavedMac.fingerprint(identity), JSONEncoder().encode(Array(scopes)))
+    }
+    public func revokeAll() throws { try store.deleteAll() }
+}

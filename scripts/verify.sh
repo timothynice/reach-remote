@@ -32,8 +32,11 @@ run_check scroll-rail scripts/test-scroll-rail.sh
 run_check scroll-target scripts/test-scroll-target.sh
 run_check recovery scripts/test-recovery.sh
 run_check auto-connection scripts/test-auto-connection.sh
+run_check services scripts/test-services.sh
+run_check service-api scripts/test-service-api.sh
 run_check relay npm --prefix Relay test
 run_check relay-carrier scripts/test-relay-carrier.sh
+run_check service-relay scripts/test-services-relay.sh
 run_check whitespace git diff --check
 if [[ "$mode" == --all ]]; then
   run_check project xcodegen generate --quiet --spec project.yml
@@ -41,6 +44,9 @@ if [[ "$mode" == --all ]]; then
     -configuration Release -destination 'platform=macOS' \
     -derivedDataPath build/VerificationMac CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES build
   run_check phone-release xcodebuild -project Reach.xcodeproj -scheme ReachPhone \
+    -configuration Release -destination 'generic/platform=iOS Simulator' \
+    -derivedDataPath build/VerificationPhone CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES build
+  run_check stud0gen-release xcodebuild -project Reach.xcodeproj -scheme Stud0GenPhone \
     -configuration Release -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath build/VerificationPhone CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES build
 fi

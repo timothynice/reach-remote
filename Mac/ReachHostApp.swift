@@ -1,3 +1,6 @@
+#if canImport(ReachKit)
+import ReachKit
+#endif
 import SwiftUI
 import AppKit
 // Older SDKs omit Sendable annotations on shareable-content results. Host access stays MainActor-owned.
@@ -248,13 +251,16 @@ final class HostModel: ObservableObject {
     private var relayRestore: Task<Void, Never>?
     private var sleeping = false
 
+    let services = Stud0GenService()
+
     init() {
+        services.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &cancellables)
         peer.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &cancellables)
         peer.onAuthenticated = { [weak self] in
             guard let self, self.enabled else { return }
             self.scrollTarget.reset()
             if self.peer.supportsConnectionProfile { self.peer.send(.connectionProfile(ReachRelayConfiguration.load())) }
-            Task { await self.beginStreaming() }
+            if !self.peer.remoteServiceOnly { Task { await self.beginStreaming() } }
         }
         peer.onMessage = { [weak self] message in self?.receive(message) }
         scrollTarget.onState = { [weak self] state in
@@ -269,7 +275,7 @@ final class HostModel: ObservableObject {
             guard let self, self.peer.connected else { return }
             self.peer.send(.focus(focus))
         }
-        peer.onDisconnected = { [weak self] in self?.scheduleRelayRestore() }
+        peer.onDisconnected = { [weak self] in self?.services.disconnected(); self?.scheduleRelayRestore() }
         peer.onConnectionFailure = { [weak self] _ in self?.scheduleRelayRestore() }
         peer.onVideoDropped = { [weak self] in
             self?.capture.requestKeyframe()
@@ -507,6 +513,7 @@ final class HostModel: ObservableObject {
     }
 
     func beginStreaming() async {
+        guard !peer.remoteServiceOnly else { return }
         guard enabled, peer.connected, !sleeping else { return }
         refreshPermissions()
         guard !switchingDisplay else { restartPending = true; return }
@@ -545,6 +552,17 @@ final class HostModel: ObservableObject {
 
     private func receive(_ message: ReachMessage) {
         guard enabled, peer.connected else { return }
+        if case .serviceRequest(let request) = message {
+            guard peer.supportsServices, let identity = peer.remoteIdentity else { return }
+            let name = peer.remoteName
+            Task {
+                let response = await services.handle(request, identity: identity, name: name)
+                guard enabled, peer.connected, peer.remoteIdentity == identity else { return }
+                peer.send(.serviceResponse(response))
+            }
+            return
+        }
+        guard !peer.remoteServiceOnly else { return }
         switch message {
         case .input(let event):
             guard streaming, !switchingDisplay else { return }
@@ -677,6 +695,7 @@ final class HostModel: ObservableObject {
     func forgetTrustedDevices() throws {
         let resume = enabled
         setEnabled(false)
+        try services.revokeAll()
         try peer.forgetTrustedDevices()
         if resume { setEnabled(true) }
     }

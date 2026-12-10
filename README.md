@@ -2,7 +2,7 @@
 
 Your Mac. Within reach.
 
-A native, portrait-first remote desktop for iPhone and iPad, with a lightweight Mac menu bar host. View and control your desktop, pan and zoom comfortably, type with macOS modifiers, and move between monitors without giving up your place.
+A native remote desktop and a shared connection layer for iPhone and iPad apps, with a lightweight Mac menu bar host. View and control your desktop, pan and zoom comfortably, type with macOS modifiers, and move between monitors without giving up your place.
 
 **Free apps · MIT licensed source · Optional user-operated relay.**
 
@@ -25,6 +25,28 @@ Reach runs locally without an account or server. For access across networks, dep
 - Authenticated end-to-end encrypted desktop/input transport. The custom protocol has **not** had an independent security audit.
 
 [Download, setup and support](https://timothynice.github.io/reach-remote/) · [Privacy policy](https://timothynice.github.io/reach-remote/privacy.html)
+
+## Build a native app with ReachKit
+
+Mac Reach 1.1 adds scoped app services. **ReachKit** is a Swift package for
+pairing, discovery, encrypted transport, saved-Mac routing and bounded service
+requests/transfers. Keep your product's native mobile UI in its own repository;
+the Mac stays authoritative for jobs, models and original files. No cloud library sync.
+
+- [Website integration guide](https://timothynice.github.io/reach-remote/developers.html)
+  / [source guide](Docs/Services/Integration.md).
+- [Independent pairing and shared authorization roadmap](Docs/Services/Pairing.md).
+- [Copyable AI coding prompts](https://timothynice.github.io/reach-remote/ai-prompts.html)
+  / [plain prompts](Docs/Services/AIPrompts.md).
+
+Stud0Gen is the first built-in service. Reach's generation screen and Stud0GenPhone
+scheme are integration test harnesses; the standalone Stud0Gen product UI is built
+in H3Local. Apps currently pair independently; one phone/app connects at a time.
+Other apps require reviewed host adapters and protocol/consent changes, not just
+an operation string. This is not a general plugin loader or built-in MCP server.
+The public Reach App Store app remains version 1.0 for desktop use; service-aware
+clients are built from the package source. No public standalone Stud0Gen iOS
+release is claimed.
 
 ## Install
 
@@ -74,7 +96,7 @@ See [architecture](Docs/Architecture.md), [security](SECURITY.md), [known limita
 |---|---|
 | `Mac/` | Menu bar host, permissions, desktop capture and input |
 | `iOS/` | Universal client, viewport, decoder, controls and pairing |
-| `Shared/` | Protocol, authentication, transport, discovery and geometry |
+| `Shared/`, `Package.swift` | ReachKit protocol, authentication, transport, discovery, services and transfers |
 | `Relay/` | Small self-hosted Node WebSocket relay and deployment examples |
 | `Tests/` | Native and relay integration/regression coverage |
 

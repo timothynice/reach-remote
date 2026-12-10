@@ -1,3 +1,6 @@
+#if canImport(ReachKit)
+import ReachKit
+#endif
 import UIKit
 import AVFoundation
 import VideoToolbox

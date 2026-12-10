@@ -1,3 +1,6 @@
+#if canImport(ReachKit)
+import ReachKit
+#endif
 import Foundation
 import ApplicationServices
 import CoreGraphics

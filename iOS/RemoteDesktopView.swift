@@ -1,3 +1,6 @@
+#if canImport(ReachKit)
+import ReachKit
+#endif
 import SwiftUI
 import UIKit
 
@@ -15,6 +18,7 @@ struct RemoteDesktopView: View {
     @State private var hideTask: Task<Void, Never>?
     @State private var showHelp = false
     @State private var showMenu = false
+    @State private var showGeneration = false
     @State private var displayBrowser = false
     @State private var delayedFailure = false
     @State private var loadingAttempt = 0
@@ -85,6 +89,7 @@ struct RemoteDesktopView: View {
             voiceOver = UIAccessibility.isVoiceOverRunning
             reveal()
         }
+        .sheet(isPresented: $showGeneration) { GenerationView(client: model.services) }
         .onAppear { reveal() }
         .onDisappear { hideTask?.cancel(); model.setKeyboardPresented(false) }
         .onChange(of: keyboard) { _, shown in model.setKeyboardPresented(shown) }
@@ -166,6 +171,7 @@ struct RemoteDesktopView: View {
     private var sessionMenu: some View {
         ScrollView {
             VStack(spacing: 0) {
+            menuAction("Stud0Gen", symbol: "sparkles") { showMenu = false; showGeneration = true }
             menuAction("Displays", symbol: "rectangle.on.rectangle") { openDisplays() }
             Toggle("Always show scroll rail", isOn: $alwaysShowScrollRail)
                 .font(.subheadline).tint(ReachHomeStyle.cyan).padding(.horizontal, 17).padding(.vertical, 11)

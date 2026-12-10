@@ -27,7 +27,7 @@ struct ReachHello: Codable {
 
 struct ReachRecord: Codable { var sequence: UInt64; var data: Data }
 struct ReachEnvelope: Codable { var commitment: Data?; var hello: ReachHello?; var record: ReachRecord? }
-struct ReachSecurePayload: Codable { var approved: Bool?; var message: ReachMessage?; var supportsConnectionProfile: Bool? }
+struct ReachSecurePayload: Codable { var approved: Bool?; var message: ReachMessage?; var supportsConnectionProfile: Bool?; var servicesVersion: Int?; var serviceOnly: Bool? }
 
 /// Fresh ephemeral keys per connection; separate directional keys and monotonic authenticated records.
 final class ReachCipher {
@@ -119,8 +119,15 @@ final class ReachIdentityStore {
         let key = Curve25519.Signing.PrivateKey(); try write("private-key", key.rawRepresentation); return key
     }
     private func account(_ key: Data) -> String { "trusted-" + SHA256.hash(data: key).map { String(format: "%02x", $0) }.joined() }
-    func isTrusted(_ key: Data) -> Bool { read(account(key)) == key }
-    func trust(_ key: Data) throws { try write(account(key), key) }
+    func isTrusted(_ key: Data) -> Bool { read(account(key)) == key || read(account(key) + "-services") == key }
+    func trust(_ key: Data, serviceOnly: Bool = false) throws {
+        let account = account(key)
+        // Existing desktop pairings retain their authority. A service pairing cannot
+        // acquire desktop authority by changing a flag on a trusted reconnect.
+        if read(account) == key { return }
+        if !serviceOnly, read(account + "-services") == key { throw ReachSecurityError.unauthenticated }
+        try write(serviceOnly ? account + "-services" : account, key)
+    }
     func revokeAll() throws {
         // Revocation leaves the local identity intact and removes every paired key.
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitAll]

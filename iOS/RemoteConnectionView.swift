@@ -1,3 +1,6 @@
+#if canImport(ReachKit)
+import ReachKit
+#endif
 import SwiftUI
 
 /// An optional first-pairing path when the Mac is not on the same local network.

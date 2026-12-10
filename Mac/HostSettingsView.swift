@@ -101,6 +101,17 @@ struct HostSettingsView: View {
     private var general: some View {
         Group {
             heading("Your Mac, ready for you", detail: "Manage permissions and the devices you trust.")
+            section("App services") {
+                Text("Stud0Gen runs on this Mac. Paired devices need a separate approval to generate and transfer their own files.")
+                Button("Clean expired staged references") {
+                    do { try host.services.cleanExpiredReferences() } catch { host.status = "Could not clean staged references." }
+                }
+                if !host.services.referenceStorage.isEmpty { Text(host.services.referenceStorage).font(.caption).foregroundStyle(.secondary) }
+                Text("Unfinished jobs keep their references. Unused uploads expire after one day; other staged references after seven days. Generated files in Stud0Gen are preserved.").font(.caption).foregroundStyle(.secondary)
+                Button("Revoke all Stud0Gen access", role: .destructive) {
+                    do { try host.services.revokeAll() } catch { host.status = "Could not revoke service access." }
+                }
+            }
             section("Startup") {
                 Toggle("Start at login", isOn: Binding(get: { loginItem.enabled }, set: { loginItem.setEnabled($0) }))
                     .accessibilityIdentifier("start-at-login")

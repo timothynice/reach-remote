@@ -1,3 +1,6 @@
+#if canImport(ReachKit)
+import ReachKit
+#endif
 import SwiftUI
 import Combine
 import UIKit
@@ -5,6 +8,7 @@ import UIKit
 @MainActor
 final class PhoneSession: ObservableObject {
     let peer = ReachPeer(role: .client, name: UIDevice.current.name)
+    lazy var services = ReachServiceClient(peer: peer)
     let decoder = DesktopDecoder()
     @Published var desktopSize = CGSize(width: 1920, height: 1080)
     @Published var displays: [RemoteDisplay] = []
@@ -53,11 +57,15 @@ final class PhoneSession: ObservableObject {
     private var deliveredFrames = 0
     private var maximumDeliveryGap = 0.0
     init() {
+        #if STUD0GEN
+        peer.serviceOnly = true
+        #endif
         peer.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &subscriptions)
         peer.$connected.removeDuplicates().dropFirst().sink { [weak self] connected in
             guard let self else { return }
             if connected { self.retryCount = 0 }
             else if self.active && self.hasAuthenticated {
+                self.services.disconnected()
                 self.receivedFrame = false; self.decoder.reset()
                 self.scrollTarget = .unknown; self.remoteFocus = nil; self.latency = nil
                 self.reconnect()
@@ -65,12 +73,13 @@ final class PhoneSession: ObservableObject {
         }.store(in: &subscriptions)
         peer.onIdentityVerified = { [weak self] in self?.connector.identityVerified() }
         peer.onAuthenticated = { [weak self] in
+            self?.services.authenticated()
             self?.rememberAuthenticatedMac()
             self?.displaySwitchTimeout?.cancel()
             self?.hasAuthenticated = true
             self?.pendingDisplay = nil
             self?.isSwitchingDisplay = false
-            self?.peer.send(.requestKeyframe)
+            if self?.peer.serviceOnly == false { self?.peer.send(.requestKeyframe) }
             if let self, self.keyboardPresented { self.peer.send(.focusTracking(true)) }
         }
         peer.onConnectionFailure = { [weak self] _ in
@@ -276,6 +285,7 @@ final class PhoneSession: ObservableObject {
     }
     private func receive(_ message: ReachMessage) {
         switch message {
+        case .serviceResponse(let response): services.receive(response)
         case .video(let video):
             guard pendingDisplay == nil else { return }
             displaySwitchTimeout?.cancel()
