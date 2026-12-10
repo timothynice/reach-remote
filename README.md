@@ -41,7 +41,7 @@ the Mac stays authoritative for jobs, models and original files. No cloud librar
 
 Stud0Gen is the first built-in service. Reach's generation screen and Stud0GenPhone
 scheme are integration test harnesses; the standalone Stud0Gen product UI is built
-in H3Local. Apps currently pair independently; one phone/app connects at a time.
+in the Stud0Gen repository. Apps currently pair independently; one phone/app connects at a time.
 Other apps require reviewed host adapters and protocol/consent changes, not just
 an operation string. This is not a general plugin loader or built-in MCP server.
 The public Reach App Store app remains version 1.0 for desktop use; service-aware

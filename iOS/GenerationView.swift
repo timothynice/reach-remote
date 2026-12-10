@@ -7,7 +7,7 @@ import Photos
 import AVKit
 import UniformTypeIdentifiers
 
-/// Integration test interface. The Stud0Gen product UI is developed in H3Local.
+/// Integration test interface. The Stud0Gen product UI is developed in Stud0Gen.
 struct GenerationView: View {
     @ObservedObject var client: ReachServiceClient
     @State private var modelID = ""
