@@ -13,7 +13,7 @@ routing, versioned service requests and file transfer. The Mac Reach host enforc
 service consent and delegates to the installed Mac app. Your mobile app supplies
 its own native navigation, controls, library presentation, accessibility and export.
 
-Stud0Gen is the first service. Its production iOS app belongs in **H3Local**, with
+Stud0Gen is the first service. Its production iOS app belongs in the **Stud0Gen repository**, with
 its own native product UI. `iOS/GenerationView.swift` in this repository is an
 integration test interface. `Stud0GenPhone` is a test harness, not the product's
 shipping target. Do not move Reach's desktop UI into the Stud0Gen app or continue
@@ -152,7 +152,7 @@ sync API. Cancellation is stateful, not merely a dismissed progress indicator.
 
 `ReachServiceClient` is an optional observable Stud0Gen convenience client with
 persistent pending intent, polling and job selection. It exposes UI-facing state
-and messages, and its methods handle errors into `message`. H3Local can use the
+and messages, and its methods handle errors into `message`. Stud0Gen can use the
 throwing `ReachServiceConnection` and `ReachServiceTransfers` directly for its own
 state/error model. Neither requires Reach's test screen.
 
@@ -212,7 +212,7 @@ apps. One host currently accepts **one active phone/app transport**. Disconnect
 Reach before connecting the standalone app. Multiple job receipts do not imply
 concurrent client support.
 
-## H3Local handoff and verification
+## Stud0Gen handoff and verification
 
 Use this document with [pairing/authorization](Pairing.md) and [AI prompts](AIPrompts.md).
 The external consumer example in `Tests/ServiceAPITests/Consumer.swift` typechecks
@@ -224,6 +224,6 @@ repeats service lifecycle/transfer behavior over a local TLS WSS relay.
 Physical iPhone acceptance confirmed generation, both-device progress, reference
 upload, download/preview, cancellation and reconnect recovery with the same job.
 The screen inside Reach supplied this acceptance evidence. It does not establish
-H3Local's product UI, a standalone shipping app, physical iPad behavior, or physical
+Stud0Gen's product UI, a standalone shipping app, physical iPad behavior, or physical
 cellular service acceptance. A separate Mac clean-install/upgrade test and an
 independent protocol security review remain open.

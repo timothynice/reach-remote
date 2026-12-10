@@ -4,10 +4,10 @@ These are coding instructions for your own checkouts. They do not grant access t
 a Mac, pairing secrets or service scopes. Reach is not an MCP server or a hosted
 AI service. Human code comparison and Mac consent remain required.
 
-## Build Stud0Gen iOS in H3Local
+## Build the standalone Stud0Gen iOS app
 
 ```text
-Work in the H3Local repository. Build the standalone native Stud0Gen iOS product
+Work in the Stud0Gen repository. Build the standalone native Stud0Gen iOS product
 using ReachKit from https://github.com/timothynice/reach-remote as a pinned Swift
 package dependency. Read Docs/Services/Integration.md, Pairing.md and AIPrompts.md
 in Reach first, plus the actual package source and external consumer example.
@@ -17,7 +17,7 @@ Use service-only ReachPeer, ReachServiceConnection and ReachServiceTransfers.
 Own lifecycle routing and a stable app-specific identity namespace. Preserve
 normal code comparison, explicit Mac consent and independent app pairing.
 Build native model selection, settings, reference import, progress, cancellation,
-result preview/export and reconnect UI in H3Local. The Mac remains authoritative
+result preview/export and reconnect UI in Stud0Gen. The Mac remains authoritative
 for models, jobs, queue and original files. Persist job intent before send and
 resume the same UUID after uncertainty. Do not add iCloud/cloud library sync,
 hosted inference, arbitrary shell commands or automatic new-job retries.

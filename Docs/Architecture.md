@@ -25,7 +25,7 @@ references and resumable verified results. Mac Reach authenticates the peer and
 enforces service scopes before invoking its fixed Stud0Gen adapter. The native
 Mac app owns models, queue, history and files. See [API guide](Services/Integration.md).
 
-The generation UI and Stud0GenPhone target are test interfaces. H3Local owns the
+The generation UI and Stud0GenPhone target are test interfaces. Stud0Gen owns the
 standalone Stud0Gen iOS product UI. Each app pairs independently today; one
 transport may be active. Shared device authorization needs versioned per-app
 delegation and migration design, not copied credentials. See [pairing roadmap](Services/Pairing.md).

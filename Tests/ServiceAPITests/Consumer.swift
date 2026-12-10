@@ -1,7 +1,7 @@
 import Foundation
 import ReachKit
 
-/// Compile-only H3Local handoff example. Own this object for the app's session.
+/// Compile-only Stud0Gen handoff example. Own this object for the app's session.
 @MainActor final class StandaloneGenerationSession {
     let peer: ReachPeer
     let connection: ReachServiceConnection
