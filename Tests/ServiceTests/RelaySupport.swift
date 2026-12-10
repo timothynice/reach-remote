@@ -18,4 +18,3 @@ final class LocalCertificatePin: NSObject, URLSessionDelegate, @unchecked Sendab
         completionHandler(.useCredential, URLCredential(trust: trust))
     }
 }
-

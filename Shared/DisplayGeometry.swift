@@ -13,4 +13,3 @@ public struct DisplayFrame: Codable, Sendable, Equatable {
         [x, y, width, height].allSatisfy { $0.isFinite && abs($0) < 1_000_000 } && width > 0 && height > 0
     }
 }
-

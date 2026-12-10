@@ -184,7 +184,7 @@ struct GenerationView: View {
         }
         do {
             let resourceType: PHAssetResourceType = result.pathExtension.lowercased() == "png" ? .photo : .video
-            try await PHPhotoLibrary.shared().performChanges {
+            try await PHPhotoLibrary.shared().performChanges { @Sendable in
                 let asset = PHAssetCreationRequest.forAsset()
                 asset.addResource(with: resourceType, fileURL: result, options: nil)
             }
