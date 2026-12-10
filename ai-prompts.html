@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prompts for AI assistants — Reach</title><meta name="description" content="ReachKit native app integration, scoped Mac services, encrypted file transfer and independent app pairing."><link rel="canonical" href="https://timothynice.github.io/reach-remote/ai-prompts.html"><link rel="icon" href="assets/reach.png"><link rel="stylesheet" href="styles.css"><script src="docs.js" defer></script></head><body><a class="skip" href="#main">Skip to content</a><header class="header wrap"><a class="brand" href="./"><img src="assets/reach.png" width="42" height="42" alt="">REACH</a><nav class="nav" aria-label="Main navigation"><a href="./#download">Download</a><a href="developers.html">Developers</a><a href="ai-prompts.html">AI prompts</a></nav></header><main id="main" class="article developer-doc wrap"><p class="eyebrow">Native apps · Shared connection</p><nav class="doc-links" aria-label="Developer guides"><a href="developers.html">Integration guide</a><a href="pairing.html">Pairing &amp; authorization</a><a href="ai-prompts.html">AI prompts</a></nav><details class="contents"><summary>On this page</summary><nav aria-label="On this page"><a href="#build-stud0gen-ios-in-h3local">Build Stud0Gen iOS in H3Local</a><a href="#integrate-another-app">Integrate another app</a><a href="#review-an-integration-before-release">Review an integration before release</a><a href="#plan-shared-device-authorization">Plan shared device authorization</a></nav></details><h1 id="prompts-for-ai-coding-assistants">Prompts for AI coding assistants</h1>
+<p>These are coding instructions for your own checkouts. They do not grant access to a Mac, pairing secrets or service scopes. Reach is not an MCP server or a hosted AI service. Human code comparison and Mac consent remain required.</p>
+<h2 id="build-stud0gen-ios-in-h3local">Build Stud0Gen iOS in H3Local</h2>
+<div class="code-block"><button type="button" class="copy-code">Copy</button><pre><code>Work in the H3Local repository. Build the standalone native Stud0Gen iOS product
+using ReachKit from https://github.com/timothynice/reach-remote as a pinned Swift
+package dependency. Read Docs/Services/Integration.md, Pairing.md and AIPrompts.md
+in Reach first, plus the actual package source and external consumer example.
+Treat Reach&#x27;s GenerationView and Stud0GenPhone target as test harnesses only.
+Do not develop the Stud0Gen product UI in Reach or copy its desktop UI.
+Use service-only ReachPeer, ReachServiceConnection and ReachServiceTransfers.
+Own lifecycle routing and a stable app-specific identity namespace. Preserve
+normal code comparison, explicit Mac consent and independent app pairing.
+Build native model selection, settings, reference import, progress, cancellation,
+result preview/export and reconnect UI in H3Local. The Mac remains authoritative
+for models, jobs, queue and original files. Persist job intent before send and
+resume the same UUID after uncertainty. Do not add iCloud/cloud library sync,
+hosted inference, arbitrary shell commands or automatic new-job retries.
+Document current service/transfer limits and one active client. Test against a
+running compatible Mac host; distinguish actual device evidence from fixtures.
+Do not claim shared device authorization or add shared credentials as a shortcut.</code></pre></div>
+<h2 id="integrate-another-app">Integrate another app</h2>
+<div class="code-block"><button type="button" class="copy-code">Copy</button><pre><code>Review ReachKit&#x27;s public APIs and Docs/Services/Integration.md and Pairing.md.
+I want a standalone native mobile client for [APP] to control [OPERATIONS] on
+my Mac through Reach. Review the Mac app&#x27;s supported local API first. Explain
+which transport/pairing components are reusable and what new service protocol,
+host adapter, service-isolated grants and mobile code are required. Reach 1.1
+only has the Stud0Gen service; do not claim arbitrary adapters already work.
+Implement bounded versioned requests and explicit consent, job/file ownership,
+durable idempotency and cancellation where relevant. Keep the Mac authoritative.
+Preserve desktop compatibility and service-only restrictions. Do not accept
+client-supplied paths, executable names or shell strings. Build product UI in
+that app&#x27;s repository. Add denial/revocation, cross-client isolation, reconnect,
+lost-reply and encrypted transfer tests. Keep secrets out of source and logs.</code></pre></div>
+<h2 id="review-an-integration-before-release">Review an integration before release</h2>
+<div class="code-block"><button type="button" class="copy-code">Copy</button><pre><code>Review this ReachKit consumer against the actual pinned package source and
+Docs/Services/Integration.md and Pairing.md. Check lifecycle callbacks, code
+comparison, identity pins, service-only intent, scoped consent, revocation,
+per-host local storage, immutable job IDs, uncertain-submit recovery, explicit
+Mac cancellation, transfer bounds/checksums and local Task cancellation.
+Check that product UI stays in its own repository and grants are service-isolated.
+Confirm there is no cloud library sync, automatic permission approval, arbitrary
+command/path endpoint or assumption that apps share pairing. Report evidence,
+untested device/network routes and security risks separately. Do not treat a
+successful build or fixture as an independent audit or physical acceptance.</code></pre></div>
+<h2 id="plan-shared-device-authorization">Plan shared device authorization</h2>
+<div class="code-block"><button type="button" class="copy-code">Copy</button><pre><code>Design, but do not silently deploy, shared device authorization for a same-team
+native app suite using Reach. Read Docs/Services/Pairing.md and inspect current
+Keychain and host ownership code. Compare shared identity against a device-root
+plus per-app delegation model. Preserve per-app/per-service scopes and the
+service-only/desktop authority boundary. Specify signed host-bound delegations,
+expiry/revocation, entitlement/query changes, existing-pairing/job migration,
+capability negotiation and adversarial tests. No key copying via files, URLs,
+clipboard, relay or cloud, and no synchronizable Keychain. Identify decisions
+requiring user consent and independent security review before implementation.</code></pre></div><p class="fine">Updated December 9, 2026 · Reach 1.1 · <a href="docs/AIPrompts.md">Plain Markdown</a> · <a href="https://github.com/timothynice/reach-remote/blob/main/Docs/Services/AIPrompts.md">View source</a></p><p role="status" id="copy-status" aria-live="polite"></p></main><footer class="footer"><div class="wrap"><span>Created by Timothy Nice</span><div><a href="./">Reach home</a><a href="privacy.html">Privacy</a><a href="https://github.com/timothynice/reach-remote">Source code</a></div></div></footer></body></html>
