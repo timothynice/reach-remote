@@ -5,8 +5,8 @@
 ## Guides
 - [Integration API](https://timothynice.github.io/reach-remote/docs/Integration.md): Public connection, authorization, transfer APIs and service limits.
 - [Pairing](https://timothynice.github.io/reach-remote/docs/Pairing.md): Independent app identities today; shared authorization is future work.
-- [AI coding prompts](https://timothynice.github.io/reach-remote/docs/AIPrompts.md): H3Local handoff, new adapters and review prompts.
+- [AI coding prompts](https://timothynice.github.io/reach-remote/docs/AIPrompts.md): Stud0Gen handoff, new adapters and review prompts.
 - [Source](https://github.com/timothynice/reach-remote): Package.swift exports ReachKit.
 
 ## Boundaries
-Stud0Gen is the only built-in app service. The Stud0Gen UI in Reach is a test interface; its production native iOS app belongs in H3Local. Other apps need reviewed host adapters. No general plugin loader, arbitrary command API or built-in MCP server. Apps currently pair independently; one active client at a time. No automatic device authorization. Custom protocol has no independent security audit.
+Stud0Gen is the only built-in app service. The Stud0Gen UI in Reach is a test interface; its production native iOS app belongs in the Stud0Gen repository. Other apps need reviewed host adapters. No general plugin loader, arbitrary command API or built-in MCP server. Apps currently pair independently; one active client at a time. No automatic device authorization. Custom protocol has no independent security audit.

@@ -3,7 +3,7 @@
 ## What works today
 
 Each signed iOS app installation has its own Reach identity in device-only
-Keychain storage. Reach and an H3Local-built Stud0Gen app use the same pairing
+Keychain storage. Reach and the standalone Stud0Gen app use the same pairing
 protocol, but **pair independently** with the Mac. Pair once for each app, compare
 the six-digit codes on both devices and approve only a match. Then approve the
 app's requested service access on the Mac. An existing desktop pairing does not
