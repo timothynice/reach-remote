@@ -167,7 +167,8 @@ let localResult = try await transfers.downloadResult(id: jobID, to: appLocalURL)
 }
 ```
 
-References must be valid PNG data, at most 20 MiB and 8192 pixels per edge. The
+References must be valid PNG data, at most 20 MiB, 8192 pixels per edge and
+33,554,432 pixels in total. The
 host verifies content and SHA-256. Reuse the same reference UUID and bytes on
 resume; the host acknowledges its existing offset. Up to 16 staged references
 per device are accepted. Uploads/downloads use 256 KiB encrypted chunks inside
