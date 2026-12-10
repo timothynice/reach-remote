@@ -1,3 +1,6 @@
+#if canImport(ReachKit)
+import ReachKit
+#endif
 import AppKit
 import SwiftUI
 
@@ -183,6 +186,15 @@ struct HostPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             ReachPanelBrand()
+            if let device = host.services.pendingDevice {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Stud0Gen access", systemImage: "sparkles").font(.headline)
+                    Text("Allow \(device) to list models, submit generations, observe and cancel its jobs, upload references and download its results?").font(.caption)
+                    Button("Allow Stud0Gen") {
+                        do { try host.services.approve() } catch { host.status = "Could not save service access." }
+                    }.buttonStyle(.borderedProminent)
+                }.padding(14).background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            }
             HStack(alignment: .top, spacing: 12) {
                 ReachMonitorOutline().stroke(style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
                     .frame(width: 25, height: 25).foregroundStyle(.secondary)

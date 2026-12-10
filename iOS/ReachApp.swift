@@ -1,3 +1,6 @@
+#if canImport(ReachKit)
+import ReachKit
+#endif
 import SwiftUI
 
 @main
@@ -18,7 +21,13 @@ struct ReachRootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Group {
-            if model.active { RemoteDesktopView(model: model) }
+            if model.active {
+                #if STUD0GEN
+                GenerationView(client: model.services, disconnect: { model.disconnect() })
+                #else
+                RemoteDesktopView(model: model)
+                #endif
+            }
             else { DeviceListView(model: model) }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.active)

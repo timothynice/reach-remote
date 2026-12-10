@@ -24,6 +24,9 @@ public struct DiscoveredHost: Identifiable {
     public var onMessage: ((ReachMessage) -> Void)?
     public var remoteIdentity: Data? { cipher?.remoteIdentity }
     public private(set) var supportsConnectionProfile = false
+    public private(set) var supportsServices = false
+    public private(set) var remoteServiceOnly = false
+    public var serviceOnly = false
     public var onIdentityVerified: (() -> Void)?
     private var expectedIdentity: Data?
     public var onAuthenticated: (() -> Void)?
@@ -247,10 +250,15 @@ public struct DiscoveredHost: Identifiable {
                     guard payload.message == nil else { throw ReachSecurityError.invalidHandshake }
                     guard !remotelyApproved else { throw ReachSecurityError.invalidHandshake }
                     supportsConnectionProfile = payload.supportsConnectionProfile == true
+                    supportsServices = payload.servicesVersion == 1
+                    remoteServiceOnly = payload.serviceOnly == true
                     remotelyApproved = true; diagnose("remote_approval_received"); try finishPairing()
                 } else if let message = payload.message {
                     guard connected, payload.approved == nil else { throw ReachSecurityError.unauthenticated }
                     guard message.isValid(from: role == .host ? "client" : "host") else { throw ReachSecurityError.invalidFrame }
+                    if role == .host && remoteServiceOnly {
+                        switch message { case .serviceRequest, .ping, .pong: break; default: throw ReachSecurityError.unauthenticated }
+                    }
                     if case .video = message {
                         receivedVideoFrames += 1
                         if receivedVideoFrames == 1 { diagnose("first_video_received") }
@@ -269,14 +277,14 @@ public struct DiscoveredHost: Identifiable {
         do {
             locallyApproved = true; requiresApproval = false
             diagnose("local_approval")
-            try sendSecure(ReachSecurePayload(approved: true, supportsConnectionProfile: true), video: false)
+            try sendSecure(ReachSecurePayload(approved: true, supportsConnectionProfile: true, servicesVersion: 1, serviceOnly: serviceOnly), video: false)
             state = "Waiting for confirmation…"
             try finishPairing()
         } catch { diagnose("pairing_failed", detail: ReachDiagnostics.errorCode(error)); fail("Pairing failed") }
     }
     private func finishPairing() throws {
         guard locallyApproved && remotelyApproved, !connected, let key = cipher?.remoteIdentity else { return }
-        try store.trust(key)
+        try store.trust(key, serviceOnly: role == .host && remoteServiceOnly)
         diagnose("trust_persisted")
         connected = true; pairingCode = nil; timeout?.cancel(); state = "Connected · end-to-end encrypted"
         lastReceived = Date()
@@ -289,6 +297,7 @@ public struct DiscoveredHost: Identifiable {
                 self.send(.ping(Date().timeIntervalSince1970))
             }
         }
+        if role == .client, serviceOnly, !supportsServices { fail("Update Reach on your Mac to use app services."); return }
         diagnose("authenticated")
         onAuthenticated?()
     }
@@ -299,6 +308,9 @@ public struct DiscoveredHost: Identifiable {
     public func forgetTrustedDevices() throws { disconnect(); try store.revokeAll() }
     public func send(_ message: ReachMessage) {
         guard connected else { return }
+        if role == .client && serviceOnly {
+            switch message { case .serviceRequest, .ping, .pong: break; default: return }
+        }
         guard message.isValid(from: role.rawValue) else { diagnose("invalid_outgoing_message_ignored"); return }
         do {
             let video: Bool
@@ -352,7 +364,7 @@ public struct DiscoveredHost: Identifiable {
     }
     private func resetSession() {
         epoch = UUID(); timeout?.cancel(); keepAlive?.cancel(); cipher = nil; framer = ReachFramer()
-        supportsConnectionProfile = false
+        supportsConnectionProfile = false; supportsServices = false; remoteServiceOnly = false
         locallyApproved = false; remotelyApproved = false; connected = false; requiresApproval = false; pairingCode = nil
         queue.removeAll(); queuedBytes = 0; sending = false; sentVideoFrames = 0; receivedVideoFrames = 0; preauthenticationBytes = 0
     }

@@ -1,0 +1,12 @@
+# Reach
+
+> Native remote desktop and ReachKit connection infrastructure for iOS apps controlling Mac apps. Mac host 1.1, macOS 14+, iOS 17+. MIT source. No hosted relay or cloud library sync.
+
+## Guides
+- [Integration API](https://timothynice.github.io/reach-remote/docs/Integration.md): Public connection, authorization, transfer APIs and service limits.
+- [Pairing](https://timothynice.github.io/reach-remote/docs/Pairing.md): Independent app identities today; shared authorization is future work.
+- [AI coding prompts](https://timothynice.github.io/reach-remote/docs/AIPrompts.md): H3Local handoff, new adapters and review prompts.
+- [Source](https://github.com/timothynice/reach-remote): Package.swift exports ReachKit.
+
+## Boundaries
+Stud0Gen is the only built-in app service. The Stud0Gen UI in Reach is a test interface; its production native iOS app belongs in H3Local. Other apps need reviewed host adapters. No general plugin loader, arbitrary command API or built-in MCP server. Apps currently pair independently; one active client at a time. No automatic device authorization. Custom protocol has no independent security audit.

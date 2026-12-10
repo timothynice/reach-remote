@@ -1,3 +1,6 @@
+#if canImport(ReachKit)
+import ReachKit
+#endif
 import Foundation
 
 /// Owns only work needed by a visible interface or an authenticated session.

@@ -26,3 +26,17 @@ Forget/revoke a device through Reach if it is lost. Replace its relay room when 
 ## Assurance and open work
 
 Automated coverage includes tampering, replay, role/message bounds, malformed authenticated records, commitment/SAS matching, bilateral approval, identity pins, TCP/WSS pairing/reconnect and relay resource limits. These are regression checks, not an audit. Independent review, fuzzing, sustained load/denial-of-service testing, secure-input boundary testing and broader endpoint/device testing remain open. See Docs/Status.md.
+
+## App-service authority
+
+Pairing alone does not grant Stud0Gen access. The Mac separately approves catalog,
+generation, own-job status/cancellation, references and owned result downloads.
+Revocation applies to subsequent requests; accepted native jobs keep running
+unless explicitly cancelled. Ownership uses authenticated public keys and durable
+namespaced backend UUIDs. Requests never accept arbitrary paths or executables.
+Service-only pairing cannot gain desktop authority by changing a reconnect flag.
+
+Different signed apps have independent identities today; sharing a signing key
+would collapse app identity and current grant/job ownership boundaries. Shared
+authorization is future work. Read [the delegation roadmap](Docs/Services/Pairing.md)
+before proposing Keychain or trust changes. No independent audit is claimed.

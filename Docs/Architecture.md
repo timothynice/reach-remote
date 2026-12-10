@@ -15,3 +15,17 @@ Each installation stores identity, trust and saved profiles in Keychain. Session
 Two fingers always pan/zoom. One finger moves the relative pointer by default, with optional direct touch. A monitor browser stores each display's zoom/position. Its spatial ordering comes from Mac display bounds; fixed controls do not page with previews. A conservative AX hint decides whether to show the overlay scroll rail; unknown apps retain a fallback and an always-show option.
 
 No private virtual-display API is used and the Mac's display configuration is not changed. Existing monitors, portrait viewport framing and smooth pan/zoom provide the fallback. No ICE/STUN or HEVC implementation is claimed.
+
+## Shared connections and app services
+
+ReachKit is a local Swift package imported by the native targets, also consumable
+as a source package by independent apps. ReachServiceConnection handles bounded
+throwing RPC and request lifecycle; ReachServiceTransfers handles acknowledged
+references and resumable verified results. Mac Reach authenticates the peer and
+enforces service scopes before invoking its fixed Stud0Gen adapter. The native
+Mac app owns models, queue, history and files. See [API guide](Services/Integration.md).
+
+The generation UI and Stud0GenPhone target are test interfaces. H3Local owns the
+standalone Stud0Gen iOS product UI. Each app pairs independently today; one
+transport may be active. Shared device authorization needs versioned per-app
+delegation and migration design, not copied credentials. See [pairing roadmap](Services/Pairing.md).
